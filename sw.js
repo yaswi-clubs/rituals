@@ -1,10 +1,11 @@
 // Rituals service worker: offline-first app shell, cached fonts.
-const VERSION = "rituals-v4";
+const VERSION = "rituals-v5";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "favicon-64.png", "apple-touch-icon.png",
   "icon-152.png", "icon-167.png", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser HTTP cache, so a new version never installs stale files.
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
