@@ -1,28 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse" x="4" y="4">
-      <circle cx="21" cy="21" r="3.2" fill="#C6D0DD"/>
-    </pattern>
-    <pattern id="stripe" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-      <rect width="9" height="22" fill="#fff" opacity=".18"/>
-    </pattern>
+    <pattern id="d" width="42" height="42" patternUnits="userSpaceOnUse" x="4" y="4"><circle cx="21" cy="21" r="3" fill="#2A3560"/></pattern>
+    <mask id="crescent"><rect width="512" height="512" fill="#fff"/><circle cx="268" cy="198" r="92" fill="#000"/></mask>
   </defs>
-  <!-- paper -->
-  <rect width="512" height="512" fill="#F4F7FA"/>
-  <rect width="512" height="512" fill="url(#dots)"/>
-  <!-- marigold washi, morning -->
-  <g transform="rotate(-8 256 120)">
-    <path d="M60 78 L452 70 L462 88 L452 104 L464 122 L454 140 L462 158 L62 166 L52 150 L62 132 L50 114 L60 98 L50 84 Z" fill="#EDB24A" opacity=".95"/>
-    <path d="M60 78 L452 70 L462 88 L452 104 L464 122 L454 140 L462 158 L62 166 L52 150 L62 132 L50 114 L60 98 L50 84 Z" fill="url(#stripe)"/>
-  </g>
-  <!-- lilac washi, evening -->
-  <g transform="rotate(6 300 420)">
-    <path d="M150 392 L470 386 L480 402 L470 418 L482 434 L472 450 L150 456 L140 440 L150 424 L138 408 Z" fill="#BBA8DE" opacity=".95"/>
-    <path d="M150 392 L470 386 L480 402 L470 418 L482 434 L472 450 L150 456 L140 440 L150 424 L138 408 Z" fill="url(#stripe)"/>
-  </g>
-  <!-- hand-drawn cross, ink -->
-  <g fill="none" stroke="#22305E" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M150 196 C196 238 252 292 300 338 C318 356 336 372 352 386" stroke-width="34"/>
-    <path d="M356 190 C318 232 268 284 226 330 C204 354 182 376 160 396" stroke-width="34"/>
+  <rect width="512" height="512" fill="#1A2342"/>
+  <rect width="512" height="512" fill="url(#d)"/>
+  <!-- lilac crescent moon -->
+  <circle cx="218" cy="234" r="112" fill="#C9BBE6" mask="url(#crescent)"/>
+  <!-- marigold sun, small and apart -->
+  <circle cx="372" cy="150" r="30" fill="#EDB24A"/>
+  <!-- still water -->
+  <g fill="none" stroke="#DCE3F5" stroke-linecap="round">
+    <path d="M124 404 C186 394 252 412 318 402 C354 397 380 400 392 404" stroke-width="16"/>
+    <path d="M180 440 C222 434 266 446 308 438" stroke-width="11" opacity=".55"/>
   </g>
 </svg>
