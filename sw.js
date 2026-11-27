@@ -1,7 +1,11 @@
-// Rituals service worker: offline-first app shell, cached fonts.
-const VERSION = "rituals-v5";
+// Rituals service worker.
+// App files: network first, so every open shows the latest version when online.
+// If the network fails or takes longer than 3 seconds, the saved copy is used instead.
+// Fonts: cache first (they never change at a given URL).
+const VERSION = "rituals-v6";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "favicon-64.png", "apple-touch-icon.png",
   "icon-152.png", "icon-167.png", "icon-180.png", "icon-192.png", "icon-512.png"];
+const TIMEOUT_MS = 3000;
 
 self.addEventListener("install", e => {
   // cache: "reload" skips the browser HTTP cache, so a new version never installs stale files.
@@ -15,12 +19,25 @@ self.addEventListener("activate", e => {
   );
 });
 
+function fromNetwork(req, cache) {
+  return fetch(req, { cache: "no-cache" }).then(res => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  });
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(v => { clearTimeout(t); resolve(v); }, err => { clearTimeout(t); reject(err); });
+  });
+}
+
 self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // Fonts: cache first, then network (they never change at a given URL).
   if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
     e.respondWith(
       caches.open(VERSION).then(c => c.match(req).then(hit => hit || fetch(req).then(res => { c.put(req, res.clone()); return res; })))
@@ -30,14 +47,16 @@ self.addEventListener("fetch", e => {
 
   if (url.origin !== location.origin) return;
 
-  // App shell: serve from cache straight away, refresh in the background
-  // (no-cache makes the refresh revalidate with the server, not the 10-minute HTTP cache).
-  e.respondWith(
-    caches.open(VERSION).then(c =>
-      c.match(req, { ignoreSearch: true }).then(hit => {
-        const net = fetch(req, { cache: "no-cache" }).then(res => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => hit || c.match("index.html"));
-        return hit || net;
-      })
-    )
-  );
+  const cacheP = caches.open(VERSION);
+  const net = cacheP.then(c => fromNetwork(req, c));
+  e.waitUntil(net.catch(() => {}));  // a slow fetch keeps going and still updates the cache
+  e.respondWith((async () => {
+    try {
+      return await withTimeout(net, TIMEOUT_MS);
+    } catch (err) {
+      const c = await cacheP;
+      const hit = await c.match(req, { ignoreSearch: true }) || (req.mode === "navigate" ? await c.match("index.html") : null);
+      return hit || net;  // nothing saved yet: wait for the network after all
+    }
+  })());
 });
