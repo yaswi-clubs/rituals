@@ -1,5 +1,5 @@
 // Rituals service worker: offline-first app shell, cached fonts.
-const VERSION = "rituals-v2";
+const VERSION = "rituals-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "favicon-64.png", "apple-touch-icon.png",
   "icon-152.png", "icon-167.png", "icon-180.png", "icon-192.png", "icon-512.png"];
 
