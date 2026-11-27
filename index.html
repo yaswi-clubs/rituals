@@ -98,12 +98,14 @@ button{cursor:pointer}
 .rows{list-style:none; margin:0; padding:0}
 .row{display:grid; grid-template-columns:48px 44px 1fr; align-items:start; min-height:48px}
 .row .time{padding-top:12px; font-size:14px; color:var(--ink-soft); text-align:right; padding-right:2px; font-variant-numeric:tabular-nums}
-.bullet{width:44px; height:48px; border:0; background:radial-gradient(circle, var(--paper) 0 13px, transparent 13.5px); padding:0; display:grid; place-items:center; color:var(--ink)}
+.bullet{width:44px; height:48px; border:0; background:none; padding:0; display:grid; place-items:center; color:var(--ink)}
 .bullet svg{width:26px; height:26px; overflow:visible}
 .bullet .dot{fill:currentColor}
 .bullet .x{fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1}
 .bullet[aria-pressed="true"] .dot{opacity:0}
-.bullet[aria-pressed="true"] .x{stroke-dashoffset:0}
+.bullet[aria-pressed="true"] .x{stroke-dashoffset:0; opacity:1}
+.bullet .x{opacity:0}
+.bullet .dot{transform-origin:12px 12px; transform:scale(1.15)}
 .bullet.tinydone svg{transform:scale(.82)}
 .bullet.draw .x1{animation:draw .2s ease-out both}
 .bullet.draw .x2{animation:draw .2s ease-out .17s both}
@@ -204,6 +206,115 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tab[aria-current="page"]{color:var(--ink); font-weight:600}
 .tab[aria-current="page"]::after{content:""; position:absolute; left:28%; right:28%; bottom:14px; height:6px; background:var(--hi); border-radius:3px 6px 2px 5px}
 .toast{position:fixed; left:50%; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:8px 16px; border-radius:14px 10px 15px 11px; font-size:15px; z-index:9; max-width:90vw}
+
+/* ===== paper & ink layer ===== */
+:root{ --pencil:#7D869B; --note:#FBE8A6; --note-ink:#3A3415; --desk:#DCE3EB;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .13  0 0 0 0 .19  0 0 0 0 .37  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --squig:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='10' viewBox='0 0 60 10'><path d='M0 5 C7 1.5 13 1.5 20 5 S33 8.5 40 5 S53 1.5 60 5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/></svg>");
+}
+:root[data-theme="night"]{ --pencil:#8B95B8; --note:#B9A36A; --note-ink:#1A1810; --hi:rgba(140,121,180,.38); --desk:#0B1022;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .85  0 0 0 0 .89  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+body{background:var(--desk)}
+.page{
+  position:relative;
+  background-color:var(--paper);
+  background-image:
+    linear-gradient(90deg, rgba(20,28,60,.10), rgba(20,28,60,.03) 14px, transparent 30px),
+    var(--grain),
+    radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px);
+  background-size:auto, 180px 180px, 19px 19px;
+  background-position:0 0, 0 0, 9px 9px;
+  box-shadow:0 0 0 1px rgba(34,48,94,.06), 0 10px 40px -12px rgba(20,28,60,.28);
+}
+@media (min-width:520px){ .page{margin-top:18px; margin-bottom:18px; border-radius:3px 10px 10px 3px; min-height:calc(100dvh - 36px)} }
+:root[data-theme="night"] .page{background-image:linear-gradient(90deg, rgba(0,0,0,.35), rgba(0,0,0,.1) 14px, transparent 30px), var(--grain), radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px)}
+
+/* date header, brush-lettered */
+.dayhead{align-items:center; margin-bottom:2px}
+.datebig{display:flex; align-items:center; gap:12px}
+.datebig h1{margin:0; display:flex; align-items:center; gap:12px; font-size:inherit}
+.daynum{position:relative; width:76px; height:76px; display:grid; place-items:center; font-size:46px; font-weight:700; font-variation-settings:"INFM" 100, "BNCE" 40; line-height:1}
+.daynum svg{position:absolute; inset:0; width:76px; height:76px; overflow:visible}
+.daynum svg path{fill:none; stroke:var(--marigold); stroke-width:3; stroke-linecap:round; opacity:.9}
+.dname{display:flex; flex-direction:column; line-height:1.05}
+.dname .wd{font-size:30px; font-weight:700; font-variation-settings:"INFM" 100, "BNCE" 30; background:linear-gradient(transparent 58%, var(--hi) 58%, var(--hi) 90%, transparent 90%); padding:0 3px; margin-left:-3px}
+.dname .mo{font-size:16px; font-weight:400; color:var(--ink-soft); font-variation-settings:"INFM" 50; margin-top:4px}
+.todaytag{font-size:14px; color:var(--pencil); font-variation-settings:"INFM" 100; transform:rotate(-4deg); display:inline-block; margin-left:2px}
+.squiggle{height:10px; margin:10px 0 2px; background:var(--ink-faint); opacity:.55;
+  -webkit-mask:var(--squig) repeat-x left center / 60px 10px; mask:var(--squig) repeat-x left center / 60px 10px}
+
+/* washi: translucent, patterned, torn */
+.sechead{display:flex; align-items:center; gap:10px; margin:26px 0 6px}
+.sechead .tape{margin:0 0 0 -8px}
+.doodle{width:34px; height:34px; color:var(--ink); flex:0 0 auto; opacity:.85}
+.doodle *{fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.doodle .fill{fill:currentColor; stroke:none}
+.tape{
+  padding:5px 26px 6px; font-size:20px; font-weight:700; opacity:1;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 45%, rgba(0,0,0,.035)),
+    var(--pat, none),
+    var(--c);
+  background-size:auto, var(--patsize, auto), auto;
+  mix-blend-mode:multiply;
+  clip-path:polygon(2.2% 0, 98% 0, 99.2% 8%, 97.6% 17%, 100% 26%, 98.1% 36%, 99.6% 47%, 97.4% 57%, 99.8% 68%, 98.2% 79%, 100% 90%, 98.4% 100%, 1.6% 100%, .2% 91%, 2.3% 81%, .4% 70%, 2.6% 60%, 0 49%, 2.1% 38%, .3% 28%, 2.5% 18%, .6% 8%);
+  filter:none;
+}
+:root[data-theme="night"] .tape{mix-blend-mode:normal; opacity:.88}
+.tape.morning{--c:rgba(237,178,74,.82); --pat:radial-gradient(circle, rgba(255,255,255,.55) 1.4px, transparent 1.9px); --patsize:9px 9px}
+.tape.evening{--c:rgba(187,168,222,.85); --pat:linear-gradient(90deg, rgba(255,255,255,.26) 50%, transparent 50%), linear-gradient(rgba(255,255,255,.26) 50%, transparent 50%); --patsize:10px 10px}
+.tape.tasks{--c:rgba(163,191,160,.85); --pat:repeating-linear-gradient(115deg, rgba(255,255,255,.32) 0 4px, transparent 4px 10px); --patsize:auto}
+:root[data-theme="night"] .tape.morning{--c:#C98F2E}
+:root[data-theme="night"] .tape.evening{--c:#8C79B4}
+:root[data-theme="night"] .tape.tasks{--c:#6F8D6C}
+.tape .tape-sub{font-weight:400}
+
+/* ink and pencil */
+.row .time{color:var(--pencil); font-variation-settings:"INFM" 70}
+.intent .cue{color:var(--pencil)}
+
+/* battery doodle for the low-battery switch */
+.battery{flex:0 0 auto; width:58px; height:30px}
+.battery *{fill:none; stroke:var(--ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.battery .bar{fill:var(--ink-faint); stroke:none; opacity:.45}
+.switchrow[aria-checked="true"] .battery .bar{opacity:0}
+.switchrow[aria-checked="true"] .battery .bar.b1{opacity:1; fill:var(--marigold)}
+
+/* never-miss-twice as a sticky note */
+.nudge{position:relative; margin:18px 6px 6px 4px; padding:16px 16px 14px; border:0; background:var(--note); color:var(--note-ink);
+  transform:rotate(-1.2deg); border-radius:1px 1px 2px 14px/1px 1px 2px 6px; font-size:15.5px;
+  box-shadow:0 1px 1px rgba(20,28,60,.08), 0 10px 14px -10px rgba(20,28,60,.35)}
+.nudge::before{content:""; position:absolute; top:-9px; left:50%; width:74px; height:18px; transform:translateX(-50%) rotate(2deg);
+  background:rgba(187,168,222,.75); mix-blend-mode:multiply;
+  clip-path:polygon(4% 0, 96% 0, 100% 30%, 97% 60%, 100% 100%, 3% 100%, 0 70%, 3% 40%)}
+
+/* close the day: ruled lines */
+.closeday input.line{border-bottom:1.5px solid var(--rule)}
+.closeday ol{list-style:none; padding-left:0; counter-reset:g}
+.closeday li{counter-increment:g; display:grid; grid-template-columns:28px 1fr; align-items:end; padding-left:0}
+.closeday li::before{content:counter(g); color:var(--pencil); font-weight:700; font-variation-settings:"INFM" 100; padding-bottom:6px}
+.key{display:flex; flex-wrap:wrap; gap:2px 16px; padding-left:92px; margin-top:6px; font-size:14px; color:var(--ink-faint)}
+.key span{white-space:nowrap}
+
+/* week tracker */
+.weekno{font-size:15px; color:var(--pencil); font-variation-settings:"INFM" 90}
+.grid td,.grid th{border-bottom:0}
+.grid td{height:36px}
+.wb{width:24px; height:24px; display:block; margin:auto; overflow:visible}
+.wb .box{fill:none; stroke:var(--ink-faint); stroke-width:1.4; stroke-linejoin:round}
+.wb .x{fill:none; stroke:var(--ink); stroke-width:2.3; stroke-linecap:round}
+.wb .hatch{stroke:var(--ink-faint); stroke-width:1; opacity:.5}
+.wb.future .box{stroke-dasharray:2 3}
+.grid th.today{position:relative}
+.grid th.today svg{position:absolute; left:50%; top:50%; width:30px; height:30px; transform:translate(-50%,-50%)}
+.grid th.today svg path{fill:none; stroke:var(--marigold); stroke-width:2.2; stroke-linecap:round}
+.edot{display:grid; place-items:center; width:26px; height:26px; margin:auto; border-radius:50% 46% 52% 48%; font-size:13px; font-weight:700; font-variation-settings:"INFM" 90}
+.grid tr.sect td{color:var(--pencil); font-variation-settings:"INFM" 80}
+.pageno{position:absolute; right:22px; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); font-size:13px; color:var(--pencil); font-variation-settings:"INFM" 100}
+
+/* tab bar as a paper strip */
+.tabbar{background-color:var(--paper); background-image:var(--grain); border-top:0; box-shadow:0 -1px 0 var(--rule), 0 -8px 18px -14px rgba(20,28,60,.35)}
 </style>
 </head>
 <body>
@@ -319,6 +430,28 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme
 /* ---------- svg bits ---------- */
 const BULLET_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dot" cx="12" cy="12" r="2.7"/><path class="x x1" pathLength="1" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x x2" pathLength="1" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
 const CELL_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="x" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
+const DOODLE = {
+  morning:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="6.2"/><path d="M17 4.5v3.8M17 25.7v3.8M4.5 17h3.8M25.7 17h3.8M8.2 8.2l2.6 2.6M23.2 23.2l2.6 2.6M8.2 25.8l2.6-2.6M23.2 10.8l2.6-2.6"/></svg>`,
+  evening:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M21.5 6.5c-6.8 1.2-10.6 8.4-7.6 14.6 2.3 4.7 7.8 6.8 12.6 5-3 3.2-8 4.3-12.3 2.4C8 26 5.4 18.8 8.2 12.9c2.4-5 8-7.6 13.3-6.4z"/><path d="M26 9.5v4M24 11.5h4"/><path d="M28.5 18.5v2.6M27.2 19.8h2.6"/></svg>`,
+  tasks:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 29C12 22 16 14 26 5"/><path d="M13.5 20.5c-3.8-.2-6.3-2.5-6.8-5.6 3.3-.2 6.2 1.6 6.8 5.6z"/><path d="M17.8 14c.3-3.8 2.8-6.2 5.9-6.6.1 3.3-1.8 6.1-5.9 6.6z"/><path d="M16.6 16.8c3.6-1.1 6.8.1 8.4 2.8-3 1.4-6.3.8-8.4-2.8z"/><path d="M11.4 24.2c-3.7.8-6.6-.6-7.8-3.4 3.2-1.1 6.3-.1 7.8 3.4z"/></svg>`,
+  close:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M12 6.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z"/><path d="M24.5 16c.4 2.4 1.3 3.3 3.7 3.7-2.4.4-3.3 1.3-3.7 3.7-.4-2.4-1.3-3.3-3.7-3.7 2.4-.4 3.3-1.3 3.7-3.7z"/><path d="M13 24.5c.3 1.7.9 2.3 2.6 2.6-1.7.3-2.3.9-2.6 2.6-.3-1.7-.9-2.3-2.6-2.6 1.7-.3 2.3-.9 2.6-2.6z"/></svg>`
+};
+const BATTERY = `<svg class="battery" viewBox="0 0 58 30" aria-hidden="true"><path d="M4.5 5.2C17 4.4 33 4.6 47.2 5.1c.9 6.4.8 13.4.2 19.8-14 .7-29.4.6-42.8 0-.8-6.6-.9-13.2-.1-19.7z"/><path d="M49.5 11.2c1.8-.1 3.2 0 4 .2.3 2.6.2 5-.1 7.4-.9.2-2.3.2-3.9.1"/><rect class="bar b1" x="8" y="8.5" width="9" height="13" rx="1.5"/><rect class="bar" x="19.5" y="8.5" width="9" height="13" rx="1.5"/><rect class="bar" x="31" y="8.5" width="9" height="13" rx="1.5"/></svg>`;
+const RING = `<svg viewBox="0 0 76 76" aria-hidden="true"><path d="M44 6.5C61 9 71.5 23 69.5 40.5 67.4 58.6 52 70.4 35 69.2 17.5 68 5.6 53.4 6.6 36.4 7.6 19.6 21 7 39.5 6.2 45 6 49.5 7.2 52 8.4"/></svg>`;
+const MINIRING = `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M17 3.4c7 .9 11 6.6 10 13.4-1 7-7.3 11.2-13.6 10.2C6.8 26 2.7 20.1 3.5 13.6 4.4 6.9 10.2 2.6 17.8 3.2c2 .2 3.5.8 4.5 1.4"/></svg>`;
+function seeded(str){ let h=2166136261; for(const c of str){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%1000)/1000; }; }
+function wobblyBox(key, kind){
+  const r=seeded(key), j=()=> (r()-.5)*1.6;
+  const pts=[[4+j(),4+j()],[20+j(),4+j()],[20+j(),20+j()],[4+j(),20+j()]];
+  const d=`M${pts[0]} L${pts[1]} L${pts[2]} L${pts[3]} Z`.replace(/,/g," ");
+  let inner="";
+  if(kind==="done") inner=`<path class="x" d="M6.5 6.8 C10 10.2 14 14 17.6 17.4"/><path class="x" d="M17.4 6.6 C14 10.3 10.3 14 6.7 17.6"/>`;
+  if(kind==="tiny") inner=`<path class="x" d="M9 9.2 C11 11.2 13 13.1 15 15"/><path class="x" d="M15 9 C13 11 11 13 9 15.1"/>`;
+  if(kind==="na") inner=`<path class="hatch" d="M6 11 L11 6 M6 16 L16 6 M6 20 L20 6 M11 20 L20 11 M16 20 L20 16"/>`;
+  return `<svg class="wb ${kind==="future"?"future":""}" viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="${d}"/>${inner}</svg>`;
+}
+const isoWeek = k => { const d=parseKey(k); const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const dn=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-dn); const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y0)/864e5+1)/7); };
+const dayOfYear = k => { const d=parseKey(k); return Math.round((d - new Date(d.getFullYear(),0,1,12))/864e5)+1; };
 const CIRCLE = `<svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 4.5 C31 3.8 38.4 10.6 37.8 21.2 C37.2 31 29.6 37.9 20.2 37.4 C10.4 36.9 4.2 29.5 4.6 20.3 C5 11.6 11.5 5.6 22.6 5.2"/></svg>`;
 
 /* ---------- render: today ---------- */
@@ -326,18 +459,20 @@ function renderToday(){
   const k = ui.day, today = todayKey(), isToday = k===today, future = k>today;
   const L = peekLog(k) || {done:{}, low:false, close:{good:["","",""],line:"",energy:0}};
   const missed = (k<=today) ? missedYesterday(k).filter(h=>!doneState(k,h.id)) : [];
+  const dd = parseKey(k);
   let h = `<header class="dayhead">
-    <div><div class="date">${esc(longDate(k))}</div><h1>${esc(isToday?"Today":weekdayName(k))}</h1>
-    ${isToday?`<div class="muted small">${esc(weekdayName(k))}</div>`:""}</div>
+    <div class="datebig"><h1><span class="daynum" aria-hidden="true">${RING}${dd.getDate()}</span>
+      <span class="dname" aria-hidden="true"><span class="wd">${esc(weekdayName(k))}</span><span class="mo">${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}${isToday?` <span class="todaytag">today</span>`:""}</span></span>
+      <span class="sr">${esc(weekdayName(k))} ${dd.getDate()} ${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}</span></h1></div>
     <div class="daynav">
       <button class="iconbtn" data-a="day" data-n="-1" aria-label="Previous day">&lsaquo;</button>
       ${isToday?"":`<button class="linkbtn" data-a="today">today</button>`}
       <button class="iconbtn" data-a="day" data-n="1" aria-label="Next day">&rsaquo;</button>
-    </div></header>`;
+    </div></header><div class="squiggle" aria-hidden="true"></div>`;
   if(!storageOK) h += `<p class="err">This browser isn't letting the page save. Ticks will be lost when you close it.</p>`;
 
   h += `<button class="switchrow" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""}>
-    <span class="switch" aria-hidden="true"></span>
+    ${BATTERY}
     <span class="lbl">Low-battery day<small>${L.low?"Tiny versions showing. Each one counts in full.":"Swap in the tiny versions. They still count."}</small></span></button>`;
 
   const tinyHint = L.low ? "" : ", and the tiny version is enough";
@@ -354,6 +489,7 @@ function renderToday(){
   h += section("evening","Evening", k, L, markRows?missed:[], future);
   h += tasksBlock(k, isToday);
   h += closeBlock(k, L, future);
+  h += `<span class="pageno" aria-hidden="true">${dayOfYear(k)}</span>`;
   app.innerHTML = h;
   justTicked = null;
 }
@@ -361,7 +497,7 @@ function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 function section(sec, title, k, L, missed, future){
   const list = habitsFor(k, sec);
   const wk = isWeekend(k) && sec==="morning" ? `<span class="tape-sub">weekend times</span>` : "";
-  let h = `<div><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2></div><ul class="rows">`;
+  let h = `<div class="sechead"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2>${DOODLE[sec]}</div><ul class="rows">`;
   if(!list.length) h += `<li class="empty">Nothing set for this day.</li>`;
   for(const x of list){
     const d = L.done[x.id] || null;
@@ -401,7 +537,7 @@ const SIGNAME = {open:"open", done:"done", moved:"moved to tomorrow", dropped:"l
 function tasksBlock(k, isToday){
   const list = S.tasks.filter(t=>t.date===k);
   const earlier = isToday ? S.tasks.filter(t=>t.date<k && t.status==="open") : [];
-  let h = `<div><h2 class="tape tasks">Also today</h2></div><ul class="rows">`;
+  let h = `<div class="sechead"><h2 class="tape tasks">Also today</h2>${DOODLE.tasks}</div><ul class="rows">`;
   for(const t of list){
     h += `<li class="row task ${t.status}">
       <span class="time"></span>
@@ -420,7 +556,7 @@ function tasksBlock(k, isToday){
   if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
   h += `<form class="addline" data-a="addtask"><span class="plus" aria-hidden="true">•</span>
     <label class="sr" for="newtask">Add a task</label><input id="newtask" class="line" autocomplete="off" enterkeyhint="done" placeholder="add a task" maxlength="140"></form>`;
-  h += `<p class="small faint" style="padding-left:92px;margin-top:6px">• open &nbsp; × done &nbsp; &gt; moved to tomorrow &nbsp; – let go</p>`;
+  h += `<p class="key"><span>• open</span><span>× done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
   return h;
 }
 
@@ -428,7 +564,7 @@ function tasksBlock(k, isToday){
 function closeBlock(k, L, future){
   if(future) return "";
   const c = L.close || {good:["","",""],line:"",energy:0};
-  let h = `<div><h2 class="tape evening alt">Close the day</h2></div><div class="closeday">
+  let h = `<div class="sechead"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div><div class="closeday">
     <p class="muted small">Three good things, and why each one went well.</p><ol>`;
   for(let i=0;i<3;i++) h += `<li><label class="sr" for="g${i}">Good thing ${i+1}</label><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></li>`;
   h += `</ol>
@@ -446,10 +582,10 @@ function renderWeek(){
   const sun = days[6];
   const range = parseKey(mon).toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+parseKey(sun).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
   let h = `<header class="weekhead"><button class="iconbtn" data-a="week" data-n="-7" aria-label="Previous week">&lsaquo;</button>
-    <div style="text-align:center"><h1 style="font-size:28px">Week</h1><div class="muted">${esc(range)}</div></div>
+    <div style="text-align:center"><h1 style="font-size:30px">Week ${isoWeek(mon)}</h1><div class="weekno">${esc(range)}</div></div>
     <button class="iconbtn" data-a="week" data-n="7" aria-label="Next week">&rsaquo;</button></header>`;
   if(mondayOf(today)!==mon) h += `<p style="text-align:center;margin:0"><button class="linkbtn" data-a="thisweek">this week</button></p>`;
-  h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col"><span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
+  h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
     const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
     if(!hs.length) continue;
@@ -459,20 +595,20 @@ function renderWeek(){
       for(const d of days){
         const st = doneState(d,x.id);
         let cell;
-        if(st) cell = `<span class="cellmark ${st==="tiny"?"tiny":""}" title="${st==="tiny"?"tiny version":"done"}">${CELL_X}<span class="sr">${st==="tiny"?"done, tiny":"done"}</span></span>`;
-        else if(!appliesOn(x,d)) cell = `<span class="na" aria-hidden="true">·</span><span class="sr">not scheduled</span>`;
-        else cell = `<span class="cellopen" aria-hidden="true"></span><span class="sr">${d>today?"to come":"not ticked"}</span>`;
+        if(st) cell = `<span title="${st==="tiny"?"tiny version":"done"}">${wobblyBox(x.id+d, st==="tiny"?"tiny":"done")}<span class="sr">${st==="tiny"?"done, tiny":"done"}</span></span>`;
+        else if(!appliesOn(x,d)) cell = `${wobblyBox(x.id+d,"na")}<span class="sr">not scheduled</span>`;
+        else cell = `${wobblyBox(x.id+d, d>today?"future":"open")}<span class="sr">${d>today?"to come":"not ticked"}</span>`;
         h += `<td>${cell}</td>`;
       }
       h += `</tr>`;
     }
   }
   h += `<tr class="sect"><td colspan="8">Close the day</td></tr>`;
-  h += `<tr><th class="label" scope="row">Energy</th>${days.map(d=>{const e=(peekLog(d)&&peekLog(d).close&&peekLog(d).close.energy)||0;return `<td class="num">${e?e:`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
+  h += `<tr><th class="label" scope="row">Energy</th>${days.map(d=>{const e=(peekLog(d)&&peekLog(d).close&&peekLog(d).close.energy)||0;return `<td>${e?`<span class="edot" style="background:color-mix(in srgb, var(--marigold) ${12+e*15}%, transparent)">${e}</span>`:`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
   h += `<tr><th class="label" scope="row">Low battery</th>${days.map(d=>`<td>${peekLog(d)&&peekLog(d).low?`<span class="num">lo</span>`:`<span class="na">·</span>`}</td>`).join("")}</tr>`;
   h += `<tr><th class="label" scope="row">Good things</th>${days.map(d=>{const g=peekLog(d)&&peekLog(d).close?peekLog(d).close.good.filter(s=>s&&s.trim()).length:0;return `<td class="num">${g||`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
   h += `</tbody></table>
-  <p class="legend">× done &nbsp; small × tiny version, which counts &nbsp; □ open &nbsp; · not scheduled. No streaks, on purpose: see Why.</p>`;
+  <p class="legend">× done, small × tiny version (it counts), empty box still open, hatched not scheduled. Energy shades from pale to bright. No streaks, on purpose: see Why.</p>`;
   app.innerHTML = h;
 }
 
