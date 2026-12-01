@@ -699,6 +699,16 @@ body{font-family:var(--font)}
 .ix-move button[data-a="j-rm"]{color:var(--ink-soft)}
 .ix-confirm{grid-column:1 / -1}
 .ix.grp-front::before{background:var(--ink-faint)}
+
+/* ===== insert a page from any page ===== */
+.leaf-insert{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:7; min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
+  border-radius:14px 11px 15px 12px; color:var(--pencil); font-size:14px; font-variation-settings:"INFM" 80}
+.leaf-insert:hover,.leaf-insert:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
+body.drawing .leaf-insert{display:none}
+.kind-cover .leaf-insert{display:none}
+.ins-banner{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:10px 0 4px; padding:10px 12px; border-left:3px solid var(--marigold); background:var(--hi); border-radius:0 10px 10px 0}
+.ins-banner .seg button{min-height:36px}
+.ins-title{font-weight:600}
 </style>
 </head>
 <body>

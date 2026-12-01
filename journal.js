@@ -37,7 +37,7 @@ const PROMPTS = [
 const T = (id, group, name, desc, icon, period, blocks, carry = []) => ({ id, group, name, desc, icon, period, blocks, carry });
 const TEMPLATES = [
   // Planning
-  T("rituals", "Planning", "Daily rituals", "Your morning and evening routine page. Opens Today.", "c-sun", "special", []),
+  T("rituals", "Planning", "Daily rituals", "Morning and evening routine pages for any dates, ahead or back.", "c-sun", "special", []),
   T("daily-log", "Planning", "Daily log", "Rapid logging with bullets, plus notes.", "pencil", "day", [
     { k: "log", type: "bullets", tape: "sage", label: "Log" },
     { k: "notes", type: "area", label: "Notes", rows: 4 }]),
@@ -233,6 +233,9 @@ function periodPicker(id, kind, value) {
 function renderLibrary() {
   let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the journal">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
     <p class="muted">Pick a template. Dated pages ask which day, week, month or year they're for, so you can plan ahead or fill in the past.</p>`;
+  if (ui.insert) h += `<div class="ins-banner"><span>Adding a page</span>
+      <span class="seg" role="group" aria-label="Where">${["before", "after"].map(v => `<button data-a="j-inspos" data-v="${v}" aria-pressed="${ui.insert.pos === v}">${v}</button>`).join("")}</span>
+      <span class="ins-title">${esc(ui.insert.title)}</span><button class="linkbtn" data-a="j-inscancel">add by date instead</button></div>`;
   for (const g of COLLECTIONS) {
     h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><div class="lib">`;
     for (const t of TEMPLATES.filter(t => t.group === g)) {
@@ -505,24 +508,35 @@ function journalClick(a, el) {
   const p = el.dataset.p ? pageById(el.dataset.p) : pageById(ui.pageId);
   const k = el.dataset.b, i = +el.dataset.i, j = el.dataset.j, f = el.dataset.f, n = +el.dataset.n;
   switch (a) {
-    case "j-lib": ui.libFrom = BOOK[ui.loc] ? BOOK[ui.loc].route : "index"; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
-    case "j-libclose": jumpTo(ui.libFrom || "index", { instant: true }); return true;
+    case "j-lib": ui.insert = null; ui.libFrom = BOOK[ui.loc] ? BOOK[ui.loc].route : "index"; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
+    case "j-insert": {
+      const leaf = el.closest(".leaf"), route = leaf ? leaf.dataset.route : "end", d = BOOK[locOf(route)];
+      const key = itemKeyForRoute(route), item = key && allItems().find(i => i.key === key);
+      ui.insert = { after: key, title: item ? item.title + (item.kind === "day" ? "'s rituals" : "") : "the last page", pos: "after" };
+      ui.libFrom = route; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
+    }
+    case "j-inspos": ui.insert.pos = el.dataset.v; break;
+    case "j-inscancel": ui.insert = null; break;
+    case "j-libclose": { const back = ui.libFrom || "index"; ui.insert = null; jumpTo(back, { instant: true }); return true; }
     case "j-today": jumpTo("day/" + todayKey()); return true;
     case "j-new": {
       const t = TPL[el.dataset.v];
       if (ui.libPick === t.id) { ui.libPick = null; break; }
       if (t.id === "rituals" || (t.period && t.period !== "")) { ui.libPick = t.id; ui.ppLib = currentPeriod(t.period); ui.ritRange = null; break; }
-      const np = createPage(t.id); ui.libPick = null; jumpTo("page/" + np.id, { instant: true }); toast("Added to the book"); return true;
+      const np = createPage(t.id); ui.libPick = null; placeInserted(["page:" + np.id]); jumpTo("page/" + np.id, { instant: true }); return true;
     }
     case "j-libcancel": ui.libPick = null; break;
-    case "j-create": { const np = createPage(el.dataset.v, ui.ppLib); ui.libPick = null; jumpTo("page/" + np.id, { instant: true }); toast("Added for " + periodLabel(np.period)); return true; }
+    case "j-create": { const np = createPage(el.dataset.v, ui.ppLib); ui.libPick = null; placeInserted(["page:" + np.id], "for " + periodLabel(np.period)); jumpTo("page/" + np.id, { instant: true }); return true; }
     case "j-ritadd": {
       const r = ui.ritRange || [mondayOf(todayKey()), addDays(mondayOf(todayKey()), 6)];
       let [a, z] = r; if (!a || !z) { toast("Pick both dates"); return true; } if (z < a) [a, z] = [z, a];
       if ((parseKey(z) - parseKey(a)) / 864e5 > 120) { toast("That's more than four months. Pick a shorter range."); return true; }
+      const before = new Set(bookItems().map(i => i.key));
       S.planRanges = [...(S.planRanges || []), [a, z]];
       S.hidden = (S.hidden || []).filter(k => !(k.startsWith("day:") && k.slice(4) >= a && k.slice(4) <= z));
-      save(); ui.libPick = null; jumpTo("day/" + a, { instant: true }); toast("Ritual pages added"); return true;
+      save(); ui.libPick = null;
+      placeInserted(bookItems().map(i => i.key).filter(k => !before.has(k)), "", "Ritual pages added");
+      jumpTo("day/" + a, { instant: true }); return true;
     }
     case "j-redate": { if (!ui.ppPage || ui.ppPage.id !== p.id) break; p.period = ui.ppPage.v; ui.ppPage = null; ui.pmenu = false; save(); toast("Moved to " + periodLabel(p.period)); jumpTo("page/" + p.id); return true; }
     case "j-rm": {
@@ -682,3 +696,11 @@ document.addEventListener("change", e => {
     r[+el.dataset.rit] = el.value; ui.ritRange = r;
   }
 }, true);
+
+function placeInserted(keys, what = "", done = "Added") {
+  if (ui.insert) {
+    placeKeys(keys, ui.insert.after, ui.insert.pos);
+    toast(`${done} ${ui.insert.pos} ${ui.insert.title}${what ? ", " + what : ""}`);
+    ui.insert = null;
+  } else toast(done + (what ? " " + what : " to the book"));
+}

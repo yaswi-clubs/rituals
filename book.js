@@ -160,6 +160,7 @@ function renderBook() {
     applyCtx(d); app = body;
     RENDER(d.kind)();
     if (l > 0) leaf.insertAdjacentHTML("beforeend", `<span class="folio" aria-hidden="true">${l}</span>`);
+    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<button class="leaf-insert" data-a="j-insert" aria-label="Add a page after ${esc(d.title)}">+ page</button>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
     if (canNext && l > 0) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-next" data-flip="1" aria-label="Next page"><span></span></button>`);
@@ -182,7 +183,7 @@ function coverMark() {
 function renderEnd() {
   app.innerHTML = `<div class="endpage"><p class="brush endpage-t">A blank page</p>
     <p class="muted">Add a page from the library. It slots into the book by its date.</p>
-    <p><button class="btn" data-a="j-lib">+ New page</button></p></div>`;
+    <p><button class="btn" data-a="j-insert">+ New page</button></p></div>`;
 }
 
 /* ---------- moving through the book ---------- */
@@ -329,4 +330,21 @@ function stickerKey(d) {
   if (d.kind === "week") return "week:" + d.key;
   if (d.kind === "page") return "page:" + d.id;
   return "book:" + d.route;
+}
+
+/* ---------- inserting a page next to any page ---------- */
+function itemKeyForRoute(route) {
+  if (!route) return null;
+  if (["title", "why", "index"].includes(route)) return "front:" + route;
+  const [kind, rest] = route.split("/");
+  if (kind === "day" || kind === "week" || kind === "page") return kind + ":" + rest;
+  return null;   // cover or end: add at the end
+}
+function placeKeys(newKeys, anchor, pos) {
+  if (!newKeys.length) return;
+  const keys = bookItems().map(i => i.key).filter(k => !newKeys.includes(k));
+  let at = anchor ? keys.indexOf(anchor) : -1;
+  at = at < 0 ? keys.length : (pos === "before" ? at : at + 1);
+  keys.splice(at, 0, ...newKeys);
+  S.order = keys; save();
 }
