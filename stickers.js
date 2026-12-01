@@ -168,8 +168,8 @@ document.addEventListener("click", e => {
   if (pick) { addSticker(pick.dataset.pick); return; }
   const styb = e.target.closest("[data-style]");
   if (styb) { stk.style = styb.dataset.style; renderDrawer(); return; }
-  const chip = e.target.closest("[data-theme]");
-  if (chip) { jumpTheme(chip.dataset.theme); return; }
+  const chip = e.target.closest("[data-stk-theme]");
+  if (chip) { jumpTheme(chip.dataset.stkTheme); return; }
   if (e.target.closest("[data-drawer-close]")) closeDrawer();
 }, true);
 
@@ -215,8 +215,8 @@ function jumpTheme(k) {
 }
 function markTheme(k) {
   const d = document.getElementById("stkdrawer");
-  d.querySelectorAll("[data-theme]").forEach(c => c.setAttribute("aria-current", c.dataset.theme === k ? "true" : "false"));
-  const c = d.querySelector(`[data-theme="${k}"]`); if (c && c.scrollIntoView) { const row = c.parentElement; row.scrollLeft = Math.max(0, c.offsetLeft - row.clientWidth / 2 + c.offsetWidth / 2); }
+  d.querySelectorAll("[data-stk-theme]").forEach(c => c.setAttribute("aria-current", c.dataset.stkTheme === k ? "true" : "false"));
+  const c = d.querySelector(`[data-stk-theme="${k}"]`); if (c && c.scrollIntoView) { const row = c.parentElement; row.scrollLeft = Math.max(0, c.offsetLeft - row.clientWidth / 2 + c.offsetWidth / 2); }
 }
 function renderDrawer() {
   const d = document.getElementById("stkdrawer");
@@ -226,7 +226,7 @@ function renderDrawer() {
   d.innerHTML = `<div class="stk-drawer-head">
       <div class="stk-top"><div class="seg" role="group" aria-label="Sticker style">${styles.map(([k, v]) => `<button data-style="${k}" aria-pressed="${stk.style === k}">${v}</button>`).join("")}</div>
       <button class="linkbtn" data-drawer-close>close</button></div>
-      <nav class="stk-chips" aria-label="Sticker themes">${groups.map(([k, name]) => `<button class="stk-chip" data-theme="${k}" aria-current="false">${esc(name)}</button>`).join("")}</nav></div>
+      <nav class="stk-chips" aria-label="Sticker themes">${groups.map(([k, name]) => `<button class="stk-chip" data-stk-theme="${k}" aria-current="false">${esc(name)}</button>`).join("")}</nav></div>
     ${groups.map(([k, name, items]) => `<section class="stk-group" aria-labelledby="stk-g-${k}"><h3 class="stk-gh" id="stk-g-${k}" data-g="${k}">${esc(name)} <span>${items.length}</span></h3>
       <div class="stk-grid">${items.map(x => `<button class="stk-pick ${isWide(x.id) ? "wide" : ""}" data-pick="${x.id}" aria-label="Add ${esc(x.name)} sticker" title="${esc(x.name)}">${x.svg}</button>`).join("")}</div></section>`).join("")}`;
   d.hidden = false;

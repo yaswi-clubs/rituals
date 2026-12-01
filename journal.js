@@ -184,7 +184,7 @@ function renderJournal() {
       h += `<li class="ix grp-${groupFor(it)} ${isToday ? "is-today" : ""}" data-key="${esc(it.key)}"><span class="ix-handle" data-drag="${esc(it.key)}" aria-hidden="true">⋮⋮</span><span class="idx-row is-static">${inner}</span>
         <span class="ix-move"><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i - 1}" ${i ? "" : "disabled"} aria-label="Move ${esc(it.title)} up">&uarr;</button><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i + 1}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Move ${esc(it.title)} down">&darr;</button>
         <button data-a="j-rm" data-v="${esc(it.key)}" ${canRemove ? "" : `disabled title="The Index stays in the book: the Journal tab opens it"`} aria-label="${del ? "Delete" : "Remove"} ${esc(it.title)}">&times;</button></span>
-        ${ui.rmAsk === it.key ? `<div class="confirm ix-confirm"><p>Delete "${esc(it.title)}", its stickers and drawings? This can't be undone unless you restore a snapshot.</p><div class="btns"><button class="btn danger" data-a="j-rmdo" data-v="${esc(it.key)}">Delete page</button><button class="btn quiet" data-a="j-rmno">Keep it</button></div></div>` : ""}</li>` + slot(it.key, it.title);
+</li>` + slot(it.key, it.title);
     });
   } else {
     // runs of ritual days read as one line
@@ -208,6 +208,8 @@ function renderJournal() {
   const hidden = hiddenItems();
   if (hidden.length) h += `<details class="removed" ${arranging ? "open" : ""}><summary>Removed from the book (${hidden.length})</summary><ul class="rows">${hidden.map(it =>
       `<li class="jrow"><span class="idx-ico">${iconFor(it)}</span><span>${esc(it.title)} <span class="small muted">${esc(it.sub || "")}</span></span><button class="linkbtn" data-a="j-unhide" data-v="${esc(it.key)}">put back</button></li>`).join("")}</ul></details>`;
+  const binned = purgeBin().length;
+  if (binned) h += `<details class="removed bin" ${ui.binOpen ? "open" : ""}><summary data-bin="toggle">Recently deleted (${binned})</summary>${ui.binOpen ? binList("index") : ""}</details>`;
   h += `<div class="btns"><button class="btn" data-a="j-lib">+ New page</button>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
   app.innerHTML = h;
 }
@@ -321,9 +323,7 @@ function renderPageSheet() {
   // remove or delete
   h += `<section class="ps-sec">`;
   if (it.key === "front:index") h += `<p class="small muted">The Index stays in the journal, because the Journal tab opens it. You can still move it.</p>`;
-  else if (p) h += ui.pdel ? `<div class="confirm"><p>Delete "${esc(p.title)}", its stickers and drawings? A version is kept first, so you can restore it from Settings.</p>
-      <div class="btns"><button class="btn danger" data-a="j-deldo" data-p="${p.id}">Delete page</button><button class="btn quiet" data-a="j-delno">Keep it</button></div></div>`
-    : `<button class="btn quiet danger" data-a="j-del">Delete this page</button>`;
+  else if (p) h += `<button class="btn quiet danger" data-a="j-deldo" data-p="${p.id}">Delete this page</button><p class="small muted">It goes to Recently deleted at the bottom of the Index, with its stickers and drawings, for ${binDays()} days.</p>`;
   else h += `<button class="btn quiet" data-ps="remove">Remove from the journal</button><p class="small muted">Its ${kindName === "ritual page" ? "ticks and notes" : "contents"} are kept. Put it back from the bottom of the Index.</p>`;
   h += `</section>`;
   el.innerHTML = h; el.hidden = false;
@@ -608,13 +608,9 @@ function journalClick(a, el) {
     case "j-redate": { if (!ui.ppPage || ui.ppPage.id !== p.id) break; p.period = ui.ppPage.v; ui.ppPage = null; save(); toast("Date changed to " + periodLabel(p.period)); render(); renderPageSheet(); return true; }
     case "j-rm": {
       const key = el.dataset.v;
-      if (key.startsWith("page:")) { ui.rmAsk = key; break; }
+      if (key.startsWith("page:")) { deletePageWithUndo(key.slice(5)); break; }
       hideItem(key); toast("Removed from the book. Put it back from the bottom of the Index."); break;
     }
-    case "j-rmno": ui.rmAsk = null; break;
-    case "j-rmdo": { const id = el.dataset.v.slice(5); const pg = pageById(id);
-      S.pages = S.pages.filter(x => x.id !== id); delete S.stickers["page:" + id]; if (S.ink) delete S.ink["page:" + id];
-      ui.rmAsk = null; save(); toast(`Deleted "${pg ? pg.title : "page"}"`); break; }
     case "j-unhide": unhideItem(el.dataset.v); toast("Back in the book"); break;
     case "j-psheet": {
       const leaf = el.closest(".leaf"); if (!leaf) return true;
@@ -624,9 +620,10 @@ function journalClick(a, el) {
       closeDrawer(); if (drw.on) setDrawing(false);
       renderPageSheet(); return true;
     }
-    case "j-del": ui.pdel = true; renderPageSheet(); return true;
-    case "j-delno": ui.pdel = false; renderPageSheet(); return true;
-    case "j-deldo": { snapshot("before delete"); S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; if (S.ink) delete S.ink["page:" + p.id]; save(); closePageSheet(); toast(`Deleted "${p.title}". A version was kept first.`); jumpTo("index"); return true; }
+    case "j-deldo": { const route = "page/" + p.id, order = bookPages().map(x => x.route), i = order.indexOf(route);
+      const land = order[i + 1] && order[i + 1] !== "end" ? order[i + 1] : order[i - 1];
+      closePageSheet(); if (!deletePageWithUndo(p.id)) return true;
+      jumpTo(land && land !== "cover" ? land : "index", { instant: true }); return true; }
     case "j-next": { const np = carryForward(p); closePageSheet(); toast("Started " + periodLabel(np.period)); jumpTo("page/" + np.id); return true; }
     case "j-sig": { const it = p.data[k][i]; it.s = SIGS[(SIGS.indexOf(it.s) + 1) % SIGS.length]; save(); break; }
     case "j-check": { const it = p.data[k][i]; it.done = !it.done; save(); break; }

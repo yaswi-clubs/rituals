@@ -413,9 +413,12 @@ function go(tab){
   jumpTo(route);
 }
 let toastTimer;
-function toast(msg){
+function toast(msg, action){
   const t=document.getElementById("toast"); t.textContent=msg; t.hidden=false;
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, 2600);
+  if(action){ const b=document.createElement("button"); b.className="toast-act"; b.textContent=action.label;
+    b.addEventListener("click", e=>{ e.stopPropagation(); t.hidden=true; action.fn(); }); t.append(" ", b); }
+  t.classList.toggle("has-act", !!action);
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, action ? 7000 : 2600);
 }
 
 /* ---------- actions ---------- */
