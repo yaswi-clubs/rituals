@@ -547,6 +547,48 @@ body{background:var(--desk)}
 @keyframes pageshade{0%{opacity:0} 50%{opacity:1} 100%{opacity:.1}}
 .flip-static{position:absolute !important; z-index:19; margin:0; pointer-events:none}
 .daynav .linkbtn{text-decoration-style:wavy}
+
+/* ===== doodling ===== */
+.ink-layer{position:absolute; left:0; top:0; width:100%; z-index:2; pointer-events:none; overflow:visible}
+body.drawing .ink-layer{pointer-events:auto; z-index:9; cursor:crosshair}
+body.drawing .desk{padding-bottom:calc(var(--tabbar) + 150px + env(safe-area-inset-bottom))}
+body.drawing .stk{pointer-events:none}
+body.drawing .leaf-body{outline:1.5px dashed color-mix(in srgb, var(--lilac) 70%, transparent); outline-offset:6px; border-radius:6px}
+.tab-draw[aria-pressed="true"]{color:var(--ink); font-weight:600}
+.tab-draw[aria-pressed="true"]::after{content:""; position:absolute; left:24%; right:24%; bottom:14px; height:6px; background:color-mix(in srgb, var(--sage) 60%, transparent); border-radius:3px 6px 2px 5px}
+.tab:disabled{opacity:.35}
+.penbar{position:fixed; left:50%; transform:translateX(-50%); width:min(560px, calc(100% - 12px)); bottom:calc(var(--tabbar) + 8px + env(safe-area-inset-bottom)); z-index:8;
+  background-color:var(--paper); background-image:var(--grain); border:1.5px solid var(--rule); border-radius:18px 14px 19px 15px; padding:6px 8px;
+  box-shadow:0 10px 26px -12px rgba(10,16,40,.5); display:flex; flex-direction:column; gap:4px}
+.penbar[hidden]{display:none}
+.pen-row{display:flex; align-items:center; gap:6px; flex-wrap:nowrap; justify-content:space-between}
+.pen-tools,.pen-colours,.pen-sizes{display:flex; gap:2px; align-items:center}
+.pen-tools button{width:44px; height:42px; border:0; background:none; border-radius:12px; color:var(--ink); display:grid; place-items:center}
+.pen-tools svg{width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.pen-tools button[aria-pressed="true"]{background:var(--hi)}
+.pen-colours button{width:26px; height:26px; border-radius:50% 46% 52% 48%; border:2px solid transparent; background:var(--sw); box-shadow:inset 0 0 0 1px rgba(34,48,94,.25); padding:0}
+.pen-colours button[aria-pressed="true"]{border-color:var(--ink); transform:scale(1.12)}
+.pen-colours button:disabled{opacity:.35}
+.pen-sizes button{width:32px; height:36px; border:0; background:none; display:grid; place-items:center; border-radius:10px}
+.pen-sizes i{display:block; border-radius:50%; background:var(--ink)}
+.pen-sizes button[aria-pressed="true"]{background:var(--hi)}
+.pen-word{border:1.5px solid var(--rule); background:transparent; min-height:38px; padding:0 12px; border-radius:12px 10px 13px 9px; color:var(--ink); font-size:15px}
+.pen-word:disabled{opacity:.4}
+.pen-done{border-color:var(--ink); font-weight:600}
+.pen-small{font-size:13px; padding:0 8px}
+.pen-small[aria-pressed="true"]{background:var(--hi); border-color:var(--ink)}
+@media (max-width:430px){.pen-colours button{width:22px; height:22px} .pen-tools button{width:40px} .pen-small{display:none}}
+.doodle-space{min-height:900px}
+/* ===== colouring ===== */
+.cpal{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 10px; position:sticky; top:0; z-index:4; background:color-mix(in srgb, var(--paper) 92%, transparent); padding:6px 0; backdrop-filter:blur(2px)}
+.cpal button{width:30px; height:30px; border-radius:50% 46% 52% 48%; border:2px solid transparent; background:var(--sw); box-shadow:inset 0 0 0 1px rgba(34,48,94,.25); padding:0}
+.cpal button[aria-pressed="true"]{border-color:var(--ink); transform:scale(1.12)}
+.cpal .cpal-erase{background:transparent; color:var(--ink); font-size:18px; box-shadow:inset 0 0 0 1.5px var(--rule)}
+.cpage{width:100%; height:auto; display:block; margin-top:4px}
+.cpage path[data-a]{stroke:var(--ink); stroke-width:2.4; stroke-linejoin:round; cursor:pointer; pointer-events:all; transition:fill .2s}
+.cpage .cdecor path{fill:none; stroke:var(--ink); stroke-width:2.2; stroke-linecap:round; pointer-events:none}
+.cpage .cframe{fill:none; stroke:var(--ink); stroke-width:3; pointer-events:none}
+@media (prefers-reduced-motion: reduce){.cpage path[data-a]{transition:none}}
 </style>
 </head>
 <body>
@@ -555,16 +597,20 @@ body{background:var(--desk)}
   <button class="tab" data-tab="today">Today</button>
   <button class="tab" data-tab="week">Week</button>
   <button class="tab" data-tab="journal">Journal</button>
-  <button class="tab" data-tab="why">Why</button>
   <button class="tab" data-tab="edit">Edit</button>
   <button class="tab tab-stk" id="stkfab" aria-expanded="false" aria-controls="stkdrawer">Stickers</button>
+  <button class="tab tab-draw" id="drawtab" aria-pressed="false" aria-controls="penbar">Draw</button>
 </div></nav>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <div id="stkdrawer" class="stk-drawer" role="dialog" aria-label="Sticker drawer" hidden></div>
+<div id="penbar" class="penbar" role="toolbar" aria-label="Pens" hidden></div>
 
+<script src="perfect-freehand.js"></script>
 <script src="stickers.js"></script>
 <script src="journal.js"></script>
+<script src="colouring.js"></script>
+<script src="draw.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
 </body>

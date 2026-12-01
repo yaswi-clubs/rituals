@@ -167,6 +167,7 @@ function renderJournal() {
   let h = `<header class="jhead"><h1 class="brush">Index</h1><button class="btn" data-a="j-lib">+ New page</button></header>
     <div class="squiggle" aria-hidden="true"></div>
     <ul class="idx">
+      <li><a class="idx-row" href="#why"><span class="idx-ico">${STICKER_BY_ID["key"].svg}</span><span class="idx-t">How this journal works</span><span class="idx-p">p. 1</span></a></li>
       <li><a class="idx-row" href="#today"><span class="idx-ico">${STICKER_BY_ID["c-sun"].svg}</span><span class="idx-t">Daily rituals</span><span class="idx-p">today, p. ${locOf("day/" + todayKey())}</span></a></li>
     </ul>`;
   if (!pages.length) h += `<p class="muted" style="margin-top:18px">Nothing here yet. Add a page from the library: a habit tracker, a monthly calendar, a list.</p>
@@ -184,7 +185,7 @@ function renderJournal() {
   }
   app.innerHTML = h;
 }
-const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt" }[g]);
+const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Colouring: "evening alt" }[g]);
 
 function renderLibrary() {
   let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the index">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
@@ -474,6 +475,9 @@ function journalClick(a, el) {
     case "j-shuffle": { const d = p.data[k]; d.p = (d.p + 1 + Math.floor(Math.random() * (PROMPTS.length - 1))) % PROMPTS.length; save(); break; }
     case "j-rate": { p.data[k] = p.data[k] === n ? 0 : n; save(); break; }
     case "j-jrm": p.data[k].entries.splice(i, 1); save(); break;
+    case "j-cpick": ui.cIdx = n; break;
+    case "j-cfill": { const d = D(p, k, {}), c = ui.cIdx ?? 0; if (c < 0) delete d[i]; else d[i] = FILL_COLOURS[c]; save();
+      el.setAttribute("fill", c < 0 ? "transparent" : FILL_COLOURS[c]); return true; }
     default: return false;
   }
   render(); return true;

@@ -60,7 +60,7 @@ const uid = () => Math.random().toString(36).slice(2,9);
 /* ---------- state ---------- */
 function freshState(){
   return { version:2, startDate: todayKey(), habits: DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})),
-           log:{}, tasks:[], pages:[], stickers:{}, settings:{theme:"auto"} };
+           log:{}, tasks:[], pages:[], stickers:{}, ink:{}, settings:{theme:"auto"} };
 }
 let storageOK = true;
 function load(){
@@ -77,6 +77,7 @@ function validState(s){
 }
 function normalise(s){
   s.version = 2; s.pages = Array.isArray(s.pages) ? s.pages : []; s.stickers = (s.stickers && typeof s.stickers==="object") ? s.stickers : {};
+  s.ink = (s.ink && typeof s.ink==="object") ? s.ink : {};
   s.settings = s.settings || {theme:"auto"}; s.startDate = s.startDate || todayKey();
   s.habits.forEach(h=>{ h.days = Array.isArray(h.days)?h.days.map(Number):[...ALL]; h.weekendTime = h.weekendTime||""; h.tiny = h.tiny||""; h.cue=h.cue||""; h.label=h.label||h.action||"Ritual"; });
   return s;
@@ -424,10 +425,12 @@ function render(){
     today: vis.some(x=>x.kind==="day" && x.key===todayKey()),
     week: vis.some(x=>x.kind==="week" && x.key===mondayOf(todayKey())),
     journal: vis.some(x=>x.kind==="index") || ui.view==="library",
-    why: vis.some(x=>x.kind==="why"),
     edit: ui.view==="edit" };
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", on[b.dataset.tab]?"page":"false"));
   document.getElementById("stkfab").disabled = !showBook || ui.loc===0;
+  const canDraw = showBook && ui.loc!==0;
+  document.getElementById("drawtab").disabled = !canDraw;
+  if(!canDraw && drw.on) setDrawing(false); else renderToolbar();
 }
 const TABS = ["today","week","journal","why","edit"];
 function go(tab){
