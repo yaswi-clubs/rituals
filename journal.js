@@ -163,26 +163,36 @@ const D = (p, k, init) => (p.data[k] === undefined ? (p.data[k] = init) : p.data
 
 /* ---------- views ---------- */
 function renderJournal() {
-  const pages = S.pages.slice();
-  let h = `<header class="jhead"><h1 class="brush">Index</h1><button class="btn" data-a="j-lib">+ New page</button></header>
+  const items = bookItems(), arranging = !!ui.arrange;
+  const pno = r => { const l = locOf(r); return l > 0 ? l : ""; };
+  const icon = id => (STICKER_BY_ID[id] || STICKER_BY_ID.sparkles).svg;
+  const row = (href, ico, t, p, cls = "") => `<li><a class="idx-row ${cls}" href="${href}"><span class="idx-ico">${ico}</span><span class="idx-t">${t}</span><span class="idx-p">${p}</span></a></li>`;
+  let h = `<header class="jhead"><h1 class="brush">Index</h1>
+      <span class="jhead-btns"><a class="linkbtn" href="#edit">settings</a><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
     <div class="squiggle" aria-hidden="true"></div>
-    <ul class="idx">
-      <li><a class="idx-row" href="#why"><span class="idx-ico">${STICKER_BY_ID["key"].svg}</span><span class="idx-t">How this journal works</span><span class="idx-p">p. 1</span></a></li>
-      <li><a class="idx-row" href="#today"><span class="idx-ico">${STICKER_BY_ID["c-sun"].svg}</span><span class="idx-t">Daily rituals</span><span class="idx-p">today, p. ${locOf("day/" + todayKey())}</span></a></li>
-    </ul>`;
-  if (!pages.length) h += `<p class="muted" style="margin-top:18px">Nothing here yet. Add a page from the library: a habit tracker, a monthly calendar, a list.</p>
-    <p><button class="btn" data-a="j-lib">Open the library</button></p>`;
-  for (const g of COLLECTIONS) {
-    const list = pages.filter(p => TPL[p.tpl] && TPL[p.tpl].group === g)
-      .sort((a, b) => (b.period || "").localeCompare(a.period || "") || b.created.localeCompare(a.created));
-    if (!list.length) continue;
-    h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><ul class="idx">`;
-    for (const p of list) {
-      const t = TPL[p.tpl];
-      h += `<li><a class="idx-row" href="#page/${p.id}"><span class="idx-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID["sparkles"]).svg}</span><span class="idx-t">${esc(p.title)}</span><span class="idx-p">${esc(periodLabel(p.period))}${locOf("page/" + p.id) > 0 ? ", p. " + locOf("page/" + p.id) : ""}</span></a></li>`;
-    }
-    h += `</ul>`;
-  }
+    <ul class="idx idx-front">
+      ${row("#cover", icon("book"), "Cover", "")}
+      ${row("#title", icon("pencil"), "Title page", "p. " + pno("title"))}
+      ${row("#why", icon("key"), "How this journal works", "p. " + pno("why"))}
+      ${row("#today", icon("c-sun"), "Today's rituals", "p. " + pno("day/" + todayKey()), "idx-today")}
+    </ul>
+    <div class="sechead"><h2 class="tape tasks">Contents</h2></div>`;
+  if (arranging) h += `<p class="small muted">Drag the handle, or use the arrows. The book, its page numbers and page turns follow this order.</p>`;
+  h += `<ol class="idx idx-items ${arranging ? "arranging" : ""}">`;
+  items.forEach((it, i) => {
+    const first = it.pages[0].route, firstNo = pno(first), lastNo = pno(it.pages[it.pages.length - 1].route);
+    const pages = it.pages.length > 1 ? `pp. ${firstNo}–${lastNo}` : `p. ${firstNo}`;
+    const ico = it.kind === "week" ? icon("sun") : icon((TPL[it.tpl] || {}).icon);
+    const group = it.kind === "week" ? "Rituals" : (TPL[it.tpl] || {}).group;
+    const inner = `<span class="idx-ico">${ico}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">${pages}</span>`;
+    h += `<li class="ix grp-${(group || "").toLowerCase()}" data-key="${esc(it.key)}">${arranging
+      ? `<span class="ix-handle" data-drag="${esc(it.key)}" aria-hidden="true">⋮⋮</span><span class="idx-row is-static">${inner}</span>
+         <span class="ix-move"><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i - 1}" ${i ? "" : "disabled"} aria-label="Move ${esc(it.title)} up">&uarr;</button><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i + 1}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Move ${esc(it.title)} down">&darr;</button></span>`
+      : `<a class="idx-row" href="#${first}">${inner}</a>`}</li>`;
+  });
+  h += `</ol>`;
+  if (!S.pages.length) h += `<p class="muted" style="margin-top:14px">Add pages from the library: a habit tracker, a monthly calendar, a colouring page.</p>`;
+  h += `<div class="btns"><button class="btn" data-a="j-lib">+ New page</button>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
   app.innerHTML = h;
 }
 const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Colouring: "evening alt" }[g]);
@@ -476,6 +486,9 @@ function journalClick(a, el) {
     case "j-rate": { p.data[k] = p.data[k] === n ? 0 : n; save(); break; }
     case "j-jrm": p.data[k].entries.splice(i, 1); save(); break;
     case "j-cpick": ui.cIdx = n; break;
+    case "j-arrange": ui.arrange = !ui.arrange; break;
+    case "j-mv": moveItem(el.dataset.v, n); break;
+    case "j-order-reset": delete S.order; save(); toast("Back in date order"); break;
     case "j-cfill": { const d = D(p, k, {}), c = ui.cIdx ?? 0; if (c < 0) delete d[i]; else d[i] = FILL_COLOURS[c]; save();
       el.setAttribute("fill", c < 0 ? "transparent" : FILL_COLOURS[c]); return true; }
     default: return false;
@@ -540,3 +553,36 @@ function renderKeepFocus() {
     if (match) { match.focus({ preventScroll: true }); if (pos) try { match.setSelectionRange(pos[0], pos[1]); } catch (_) {} }
   }, 0);
 }
+
+/* ---------- drag to reorder in the Index ---------- */
+let ixDrag = null;
+document.addEventListener("pointerdown", e => {
+  const hnd = e.target.closest("[data-drag]"); if (!hnd) return;
+  e.preventDefault(); e.stopPropagation();
+  const li = hnd.closest("li.ix"), rows = [...li.parentElement.children];
+  const mids = rows.map(r => { const rr = r.getBoundingClientRect(); return rr.top + rr.height / 2; });
+  ixDrag = { key: hnd.dataset.drag, li, rows, mids, y0: e.clientY, from: rows.indexOf(li), to: rows.indexOf(li), h: li.getBoundingClientRect().height };
+  li.classList.add("dragging");
+  try { hnd.setPointerCapture(e.pointerId); } catch (_) {}
+}, true);
+document.addEventListener("pointermove", e => {
+  if (!ixDrag) return;
+  const d = ixDrag, dy = e.clientY - d.y0, centre = d.mids[d.from] + dy;
+  d.li.style.transform = `translateY(${dy}px) rotate(-.6deg)`;
+  d.to = d.mids.filter((m, i) => i !== d.from && m < centre).length;
+  d.rows.forEach((r, i) => {
+    if (r === d.li) return;
+    let s = 0;
+    if (d.from < d.to && i > d.from && i <= d.to) s = -d.h;
+    if (d.from > d.to && i >= d.to && i < d.from) s = d.h;
+    r.style.transform = s ? `translateY(${s}px)` : "";
+  });
+});
+function endIxDrag() {
+  if (!ixDrag) return;
+  const d = ixDrag; ixDrag = null;
+  d.rows.forEach(r => r.style.transform = ""); d.li.classList.remove("dragging");
+  if (d.to !== d.from) { moveItem(d.key, d.to); render(); }
+}
+document.addEventListener("pointerup", endIxDrag);
+document.addEventListener("pointercancel", endIxDrag);

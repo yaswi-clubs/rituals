@@ -127,7 +127,8 @@ document.addEventListener("pointerdown", e => {
     gesture = { mode: "turn", s, live, cx, cy, w0: s.w, r0: s.r,
       d0: Math.hypot(e.clientX - cx, e.clientY - cy), a0: Math.atan2(e.clientY - cy, e.clientX - cx) };
   } else {
-    gesture = { mode: "move", s, live, layerW: layer.width, sx: e.clientX, sy: e.clientY, x0: s.x, y0: s.y, moved: false };
+    const ly = live.closest(".stk-layer");
+    gesture = { mode: "move", s, live, layerW: layer.width, ky: ly.offsetHeight / Math.max(1, layer.height), sx: e.clientX, sy: e.clientY, x0: s.x, y0: s.y, moved: false };
   }
   try { live.setPointerCapture(e.pointerId); } catch (_) {}
 });
@@ -138,7 +139,7 @@ document.addEventListener("pointermove", e => {
     const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
     if (Math.abs(dx) + Math.abs(dy) > 2) g.moved = true;
     s.x = Math.min(100, Math.max(0, g.x0 + dx / g.layerW * 100));
-    s.y = Math.max(0, g.y0 + dy);
+    s.y = Math.max(0, g.y0 + dy * g.ky);
     g.live.style.left = s.x + "%"; g.live.style.top = s.y + "px";
   } else {
     const d = Math.hypot(e.clientX - g.cx, e.clientY - g.cy);
@@ -186,7 +187,7 @@ function addSticker(id) {
   const layer = leaf && leaf.querySelector(".stk-layer"); if (!layer) return;
   stk.key = layer.dataset.key;
   const lr = layer.getBoundingClientRect();
-  const y = Math.max(40, window.innerHeight * 0.42 - lr.top);
+  const y = Math.max(40, (window.innerHeight * 0.42 - lr.top) * (layer.offsetHeight / Math.max(1, lr.height)));
   const s = { id: uid(), s: id, x: 50 + (Math.random() * 16 - 8), y: Math.round(y), w: isWide(id) ? 150 : 84, r: Math.round(Math.random() * 16 - 8) };
   placed(stk.key).push(s); stk.sel = s.id; save();
   closeDrawer(); refreshStickers();
