@@ -192,7 +192,7 @@ function addSticker(id) {
   closeDrawer(); refreshStickers();
   if (!S.settings.stkHint) { toast("Drag to place. Use the corner to resize or turn."); S.settings.stkHint = 1; save(); }
 }
-function openDrawer() { stk.drawer = true; renderDrawer(); }
+function openDrawer() { if (drw.on) setDrawing(false); stk.drawer = true; renderDrawer(); }
 function closeDrawer() { stk.drawer = false; const d = document.getElementById("stkdrawer"); if (d) d.hidden = true; const f = document.getElementById("stkfab"); if (f) f.setAttribute("aria-expanded", "false"); }
 function renderDrawer() {
   const d = document.getElementById("stkdrawer");

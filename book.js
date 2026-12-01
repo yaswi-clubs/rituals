@@ -116,6 +116,7 @@ function renderBook() {
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
     if (canNext && l > 0) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-next" data-flip="1" aria-label="Next page"><span></span></button>`);
+    mountInkIn(leaf, stickerKey(d));
     mountStickersIn(leaf, stickerKey(d));
   });
   // leave the shared state pointing at the page that was last touched (or the right-hand one)
@@ -221,6 +222,7 @@ let swipe = null, swallowClickUntil = 0;
 document.addEventListener("pointerdown", e => {
   swipe = null;
   if (ui.view !== "book" || !e.target.closest("#book") || e.target.closest(".stk,input,textarea,select,[contenteditable]")) return;
+  if (drw.on && !(S.settings.pencilOnly && e.pointerType === "touch")) return;   // drawing, not turning
   swipe = { x: e.clientX, y: e.clientY, t: Date.now() };
 });
 document.addEventListener("pointerup", e => {
