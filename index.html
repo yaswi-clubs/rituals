@@ -589,17 +589,107 @@ body.drawing .leaf-body{outline:1.5px dashed color-mix(in srgb, var(--lilac) 70%
 .cpage .cdecor path{fill:none; stroke:var(--ink); stroke-width:2.2; stroke-linecap:round; pointer-events:none}
 .cpage .cframe{fill:none; stroke:var(--ink); stroke-width:3; pointer-events:none}
 @media (prefers-reduced-motion: reduce){.cpage path[data-a]{transition:none}}
+
+/* ===== personalisation: variables drive everything ===== */
+body{font-family:var(--font)}
+.leaf:not(.kind-cover),.face-plain,.sheet.page{background-image:var(--grain), var(--pat-img) !important; background-size:180px 180px, var(--pat-size) !important; background-position:0 0, var(--pat-pos) !important}
+.leaf-body,.sheet.page > *{zoom:var(--zoom, 1)}
+:root .tape.morning{--c:color-mix(in srgb, var(--marigold) 86%, transparent)}
+:root .tape.evening{--c:color-mix(in srgb, var(--lilac) 88%, transparent)}
+:root .tape.tasks{--c:color-mix(in srgb, var(--sage) 88%, transparent)}
+:root[data-theme="night"] .tape.morning{--c:var(--marigold)}
+:root[data-theme="night"] .tape.evening{--c:var(--lilac)}
+:root[data-theme="night"] .tape.tasks{--c:var(--sage)}
+.tape{color:var(--tape-text)}
+.ribbon{background:linear-gradient(90deg, color-mix(in srgb, var(--marigold) 78%, #000), var(--marigold) 45%, color-mix(in srgb, var(--marigold) 88%, #000))}
+/* cover */
+.leaf.kind-cover{background:var(--cover) !important}
+.cover-face{background-color:var(--cover); border-radius:inherit}
+.cover-face.tex-cloth{background-image:var(--grain), repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 4px), radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--cover) 75%, #fff), transparent 70%)}
+.cover-face.tex-linen{background-image:repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 1px, transparent 1px 3px), radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--cover) 80%, #fff), transparent 70%)}
+.cover-face.tex-leather{background-image:var(--grain), var(--grain), radial-gradient(ellipse at 30% 25%, color-mix(in srgb, var(--cover) 70%, #fff), transparent 60%), radial-gradient(ellipse at 80% 90%, rgba(0,0,0,.28), transparent 60%)}
+.cover-face.tex-dots{background-image:radial-gradient(circle, rgba(255,255,255,.16) 2.4px, transparent 3px), radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--cover) 80%, #fff), transparent 70%); background-size:22px 22px, auto}
+.cover-face.tex-plain{background-image:none}
+.cover-band{background:linear-gradient(90deg, color-mix(in srgb, var(--band) 78%, #000), var(--band) 45%, color-mix(in srgb, var(--band) 88%, #000)) !important}
+.cover-emboss svg *{stroke:currentColor}
+.cover-custom{position:absolute; bottom:22px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,.6); font-size:14px; text-decoration:underline; text-decoration-style:wavy; text-underline-offset:4px}
+.coverprev{width:190px; margin:8px 0 6px}
+.coverprev .cover-face{min-height:250px; padding:20px 14px; border-radius:4px 10px 10px 4px; position:relative; box-shadow:3px 3px 0 var(--edge1), 0 12px 22px -12px rgba(10,16,40,.5); color:#DCE3F5; overflow:hidden}
+.coverprev .cover-title{font-size:30px}
+.coverprev .cover-emboss{width:44px; height:44px}
+.coverprev .cover-band{right:18px; width:9px}
+.checkrow{display:flex; align-items:center; gap:10px; min-height:44px; margin-top:6px}
+.checkrow input{width:20px; height:20px; accent-color:var(--ink)}
+/* title page */
+.titlepage{padding-top:16vh; text-align:center}
+.titlepage .field{text-align:left}
+.tp-small{color:var(--pencil); margin:18px 0 0; font-size:15px}
+.tp-name{text-align:center; font-size:30px; border-bottom:1.5px solid var(--rule)}
+.tp-date{font-size:20px; margin:2px 0 10px}
+/* settings */
+.swatches{gap:6px}
+.swatches button{display:flex; align-items:center; gap:6px; padding:0 10px 0 6px}
+.swatches button span{font-size:14px}
+.swatches .chip{width:20px; height:20px; border-radius:50% 46% 52% 48%; box-shadow:inset 0 0 0 1px rgba(34,48,94,.25)}
+.swatches .chip.none{background:repeating-linear-gradient(45deg, transparent 0 3px, var(--rule) 3px 5px)}
+.swatches .trio{display:flex}
+.swatches .trio b{width:12px; height:20px; display:block}
+.swatches .trio b:first-child{border-radius:6px 0 0 6px} .swatches .trio b:last-child{border-radius:0 6px 6px 0}
+.swatches .fontface{font-style:normal; font-size:18px; width:24px; text-align:center}
+.swatches .emb svg{width:22px; height:22px; display:block; color:var(--ink)}
+.lookprev{margin:6px 0 10px}
+.lookprev-page{position:relative; height:176px; border-radius:4px 10px 10px 4px; padding:14px 16px; overflow:hidden;
+  background-color:var(--paper); background-image:var(--grain), var(--pat-img); background-size:180px 180px, var(--pat-size); background-position:0 0, var(--pat-pos);
+  box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 4px 4px 0 var(--cover), 0 12px 22px -14px rgba(10,16,40,.5); zoom:var(--zoom,1)}
+.lp-tape{position:absolute; left:8px; top:12px; margin:0; font-size:16px; padding:3px 18px}
+.lp-tape2{position:absolute; right:14px; bottom:14px; margin:0; font-size:14px; padding:2px 14px}
+.lp-tape3{position:absolute; left:16px; bottom:14px; margin:0; font-size:14px; padding:2px 14px}
+.lp-row{display:flex; align-items:center; gap:10px; font-size:15px; margin-left:2px}
+.lp-row:first-of-type{margin-top:38px}
+.lp-t{color:var(--pencil); font-size:13px; width:32px}
+.lp-x{width:18px; height:18px; fill:none; stroke:var(--ink); stroke-width:2.4; stroke-linecap:round}
+.lp-dot{width:18px; display:grid; place-items:center} .lp-dot::before{content:""; width:5px; height:5px; border-radius:50%; background:var(--ink)}
+.lp-row .cue{color:var(--pencil)}
+.lp-note{position:absolute; right:16px; bottom:16px; background:var(--note); color:var(--note-ink); font-size:12px; padding:6px 8px; transform:rotate(2deg); box-shadow:0 6px 10px -6px rgba(10,16,40,.4)}
+.warnbox{border-color:var(--marigold)}
+.snaps .jrow{grid-template-columns:30px 1fr auto}
+/* index: contents and arranging */
+.jhead-btns{display:flex; align-items:center; gap:6px}
+.idx-sub{display:block; font-size:13px; color:var(--pencil)}
+.idx-items{list-style:none; padding:0; margin:4px 0 0}
+.ix{position:relative; background:transparent; transition:transform .15s}
+.ix::before{content:""; position:absolute; left:-10px; top:14px; bottom:14px; width:4px; border-radius:2px; background:var(--rule)}
+.ix.grp-rituals::before{background:var(--marigold)} .ix.grp-planning::before{background:var(--marigold)} .ix.grp-trackers::before{background:var(--sage)}
+.ix.grp-reflection::before{background:var(--lilac)} .ix.grp-lists::before{background:var(--marigold)} .ix.grp-colouring::before{background:var(--lilac)}
+.arranging .ix{display:grid; grid-template-columns:36px 1fr auto; align-items:center; background:var(--paper)}
+.arranging .idx-row.is-static{border-bottom:1px dashed var(--rule)}
+.ix-handle{width:36px; height:48px; display:grid; place-items:center; color:var(--ink-faint); cursor:grab; touch-action:none; font-size:16px; letter-spacing:-3px; user-select:none}
+.ix-move{display:flex; gap:2px}
+.ix-move button{width:36px; height:40px; border:1.5px solid var(--rule); background:transparent; border-radius:10px; color:var(--ink)}
+.ix-move button:disabled{opacity:.3}
+.ix.dragging{z-index:5; box-shadow:0 10px 20px -10px rgba(10,16,40,.45); transition:none; border-radius:8px}
+@media (prefers-reduced-motion: reduce){.ix{transition:none}}
+/* ===== tab bar: places on the left, tools on the right ===== */
+.tabbar .inner{align-items:stretch; padding:0 6px}
+.tab{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:13.5px; line-height:1.1}
+.tab svg{width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.tab[aria-current="page"]::after{bottom:8px}
+.tab-sep{width:1.5px; margin:14px 4px; background:repeating-linear-gradient(to bottom, var(--rule) 0 4px, transparent 4px 8px)}
+.tab-stk,.tab-draw{color:var(--ink)}
+.tab-stk[aria-expanded="true"],.tab-draw[aria-pressed="true"]{background:var(--hi); border-radius:14px 12px 15px 11px; margin:6px 2px}
+.tab-stk[aria-expanded="true"]::after,.tab-draw[aria-pressed="true"]::after{display:none}
+@media (max-width:380px){.tab{font-size:12.5px}}
 </style>
 </head>
 <body>
 <div class="desk"><div id="book" class="book" aria-live="polite"></div><main id="app" class="sheet page" tabindex="-1" hidden></main></div>
-<nav class="tabbar" aria-label="Sections"><div class="inner">
-  <button class="tab" data-tab="today">Today</button>
-  <button class="tab" data-tab="week">Week</button>
-  <button class="tab" data-tab="journal">Journal</button>
-  <button class="tab" data-tab="edit">Edit</button>
-  <button class="tab tab-stk" id="stkfab" aria-expanded="false" aria-controls="stkdrawer">Stickers</button>
-  <button class="tab tab-draw" id="drawtab" aria-pressed="false" aria-controls="penbar">Draw</button>
+<nav class="tabbar" aria-label="Journal"><div class="inner">
+  <button class="tab" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></svg><span>Today</span></button>
+  <button class="tab" data-tab="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/></svg><span>Week</span></button>
+  <button class="tab" data-tab="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span>Journal</span></button>
+  <span class="tab-sep" aria-hidden="true"></span>
+  <button class="tab tab-stk" id="stkfab" aria-expanded="false" aria-controls="stkdrawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M15 4v3a1.5 1.5 0 0 0 1.5 1.5H19"/><path d="M9 14c.8 1.4 2 2 3 2s2.2-.6 3-2"/></svg><span>Stickers</span></button>
+  <button class="tab tab-draw" id="drawtab" aria-pressed="false" aria-controls="penbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.5-5L16 4.5l3.5 3.5L9 18.5z"/><path d="M14 6.5l3.5 3.5M4 20l4-1"/></svg><span>Draw</span></button>
 </div></nav>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
@@ -611,6 +701,7 @@ body.drawing .leaf-body{outline:1.5px dashed color-mix(in srgb, var(--lilac) 70%
 <script src="journal.js"></script>
 <script src="colouring.js"></script>
 <script src="draw.js"></script>
+<script src="look.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
 </body>

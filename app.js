@@ -39,25 +39,33 @@ const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&
 const uid = () => Math.random().toString(36).slice(2,9);
 
 /* ---------- state ---------- */
+const DATA_VERSION = 3;
+const SNAP_KEY = "rituals.snaps", ASIDE_PREFIX = "rituals.setaside.";
 function freshState(){
-  return { version:2, startDate: todayKey(), habits: DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})),
+  return { version:DATA_VERSION, startDate: todayKey(), habits: DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})),
            log:{}, tasks:[], pages:[], stickers:{}, ink:{}, settings:{theme:"auto"} };
 }
-let storageOK = true;
+let storageOK = true, readOnly = false, loadProblem = null;
+// Never write over data that failed to load: set it aside first, then start fresh.
+function setAside(raw, why){
+  try{ localStorage.setItem(ASIDE_PREFIX + new Date().toISOString(), raw); loadProblem = why; }
+  catch(e){ readOnly = true; loadProblem = why + " (and there was no room to set it aside, so nothing will be saved until you restore or erase it)"; }
+}
 function load(){
-  try{
-    const raw = localStorage.getItem(KEY);
-    if(!raw) return freshState();
-    const s = JSON.parse(raw);
-    if(!validState(s)) return freshState();
-    return normalise(s);
-  }catch(e){ storageOK = false; return freshState(); }
+  let raw = null;
+  try{ raw = localStorage.getItem(KEY); }catch(e){ storageOK = false; return freshState(); }
+  if(!raw) return freshState();
+  let s;
+  try{ s = JSON.parse(raw); }catch(e){ setAside(raw, "The saved journal couldn't be read"); return freshState(); }
+  if(!validState(s)){ setAside(raw, "The saved journal wasn't in a shape this app recognises"); return freshState(); }
+  if(s.version > DATA_VERSION){ readOnly = true; loadProblem = "This journal was saved by a newer version of the app. Reload the page to update; nothing will be saved from this tab."; }
+  try{ return normalise(s); }catch(e){ setAside(raw, "The saved journal couldn't be loaded"); return freshState(); }
 }
 function validState(s){
   return s && typeof s==="object" && Array.isArray(s.habits) && s.log && typeof s.log==="object" && Array.isArray(s.tasks);
 }
 function normalise(s){
-  s.version = 2; s.pages = Array.isArray(s.pages) ? s.pages : []; s.stickers = (s.stickers && typeof s.stickers==="object") ? s.stickers : {};
+  s.version = Math.max(s.version||0, DATA_VERSION); s.pages = Array.isArray(s.pages) ? s.pages : []; s.stickers = (s.stickers && typeof s.stickers==="object") ? s.stickers : {};
   s.ink = (s.ink && typeof s.ink==="object") ? s.ink : {};
   s.settings = s.settings || {theme:"auto"}; s.startDate = s.startDate || todayKey();
   s.habits.forEach(h=>{ h.days = Array.isArray(h.days)?h.days.map(Number):[...ALL]; h.weekendTime = h.weekendTime||""; h.tiny = h.tiny||""; h.cue=h.cue||""; h.label=h.label||h.action||"Ritual"; });
@@ -65,9 +73,25 @@ function normalise(s){
 }
 let S = load();
 function save(){
+  if(readOnly){ toast("Not saved: this tab is read-only. Reload the page."); return; }
   try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
-  catch(e){ storageOK = false; toast("Couldn't save on this device. Copy a backup from Edit."); }
+  catch(e){ storageOK = false; trimSnaps(2); try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }catch(_){ toast("Couldn't save on this device. Download a backup from Settings."); } }
 }
+/* ---------- snapshots: the last few days, kept on this device ---------- */
+function getSnaps(){ try{ return JSON.parse(localStorage.getItem(SNAP_KEY)||"[]"); }catch(e){ return []; } }
+function putSnaps(list){ for(;;){ try{ localStorage.setItem(SNAP_KEY, JSON.stringify(list)); return true; }catch(e){ if(!list.length) return false; list.shift(); } } }
+function trimSnaps(keep){ const l=getSnaps(); while(l.length>keep) l.shift(); putSnaps(l); }
+function snapshot(reason){
+  let raw; try{ raw = localStorage.getItem(KEY); }catch(e){ return; }
+  if(!raw) return;
+  const l = getSnaps().filter(x=>!(reason==="daily" && x.reason==="daily" && x.day===todayKey()));
+  l.push({at:new Date().toISOString(), day:todayKey(), reason, data:raw});
+  while(l.length>6) l.shift();
+  putSnaps(l);
+}
+function dailySnapshot(){ if(!getSnaps().some(x=>x.reason==="daily" && x.day===todayKey())) snapshot("daily"); }
+function setAsideList(){ const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith(ASIDE_PREFIX)) out.push(k); } }catch(e){} return out.sort(); }
+function summarise(raw){ try{ const s=JSON.parse(raw); return `${(s.pages||[]).length} pages, ${Object.keys(s.log||{}).length} days ticked`; }catch(e){ return "unreadable"; } }
 const dayLog = k => (S.log[k] = S.log[k] || {done:{}, low:false, close:{good:["","",""], line:"", energy:0}});
 const peekLog = k => S.log[k];
 
@@ -98,6 +122,7 @@ function applyTheme(){
   const t = S.settings.theme;
   const night = t==="night" || (t==="auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = night ? "night" : "day";
+  applyLook(night);
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
@@ -314,7 +339,10 @@ function renderWhy(){
 
 /* ---------- render: edit ---------- */
 function renderEdit(){
-  let h = `<p><a class="linkbtn" href="#today">&lsaquo; back to the journal</a></p><h1>Edit</h1><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
+  let h = `<p><a class="linkbtn" href="#index">&lsaquo; back to the journal</a></p><h1>Settings</h1>`;
+  if(loadProblem) h += `<div class="confirm warnbox"><p><strong>${esc(loadProblem)}.</strong></p><p class="small">Nothing was thrown away: the old data was set aside on this device. You can restore it below, under Backup.</p></div>`;
+  h += lookSection() + coverSection();
+  h += `<div><h2 class="tape tasks">Rituals</h2></div><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
     h += `<div><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}</h2></div><ul class="hlist">`;
     const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
@@ -328,8 +356,6 @@ function renderEdit(){
     h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
   }
 
-  h += `<div><h2 class="tape tasks">Paper</h2></div><div class="seg" role="group" aria-label="Theme">
-    ${[["auto","Match phone"],["day","Day"],["night","Night"]].map(([v,l])=>`<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme===v}">${l}</button>`).join("")}</div>`;
 
   h += `<div><h2 class="tape tasks alt">Backup</h2></div>
     <p class="small muted">Everything lives on this device only. Keep a copy somewhere safe now and then.</p>
@@ -343,12 +369,18 @@ function renderEdit(){
       <div class="btns"><button class="btn" data-a="restoredo">Replace with backup</button><button class="btn quiet" data-a="restorecancel">Cancel</button></div></div>`;
   }
 
+  const snaps = getSnaps().slice().reverse(), aside = setAsideList().reverse();
+  h += `<h3 class="plabel">Snapshots on this device</h3><p class="small muted">A copy is kept each day you open the journal, and before any erase, reset or restore. The last six are kept.</p>`;
+  h += snaps.length ? `<ul class="rows snaps">${snaps.map((x,i)=>`<li class="jrow"><span class="sig">&#9711;</span><span>${esc(new Date(x.at).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))} <span class="small muted">${esc(x.reason)}, ${esc(summarise(x.data))}</span></span>
+      ${ui.snapAsk===x.at?`<span><button class="btn" data-a="snapdo" data-v="${esc(x.at)}">Restore</button> <button class="linkbtn" data-a="snapno">keep current</button></span>`:`<button class="linkbtn" data-a="snapask" data-v="${esc(x.at)}">restore</button>`}</li>`).join("")}</ul>` : `<p class="small faint">None yet.</p>`;
+  if(aside.length) h += `<h3 class="plabel">Set aside</h3><p class="small muted">Saved data that couldn't be loaded. It's kept here untouched.</p><ul class="rows snaps">${aside.map(k=>{ let raw=""; try{raw=localStorage.getItem(k)||"";}catch(e){}
+      return `<li class="jrow"><span class="sig">!</span><span>${esc(new Date(k.slice(ASIDE_PREFIX.length)).toLocaleString("en-GB"))} <span class="small muted">${esc(summarise(raw))}</span></span><button class="linkbtn" data-a="asidedo" data-v="${esc(k)}">restore</button></li>`;}).join("")}</ul>`;
   h += `<div><h2 class="tape tasks">Start again</h2></div>`;
   if(ui.resetAsk) h += `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and journal stay.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`;
   else h += `<div class="btns"><button class="btn quiet" data-a="resetask">Reset rituals to defaults</button></div>`;
   if(ui.eraseAsk) h += `<div class="confirm"><p>Erase everything on this device: rituals, ticks, tasks and journal? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="erasedo">Erase everything</button><button class="btn quiet" data-a="erasecancel">Keep it</button></div></div>`;
   else h += `<div class="btns"><button class="btn quiet danger" data-a="eraseask">Erase everything</button></div>`;
-  h += `<p class="small faint" style="margin-top:22px">Rituals v1. Works offline once loaded. No account, no tracking.</p>`;
+  h += `<p class="small faint" style="margin-top:22px">Works offline once loaded. No account, no tracking. Everything stays on this device.</p>`;
   app.innerHTML = h;
 }
 function daysText(d){
@@ -472,15 +504,21 @@ document.addEventListener("click", e=>{
     case "theme": S.settings.theme=v; save(); break;
     case "copy": copyText(backupJSON()); return;
     case "download": { const blob=new Blob([backupJSON()],{type:"application/json"}); const u=URL.createObjectURL(blob); const l=document.createElement("a"); l.href=u; l.download="rituals-backup-"+todayKey()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); toast("Backup downloaded"); return; }
+    case "snapask": ui.snapAsk=v; break;
+    case "snapno": ui.snapAsk=null; break;
+    case "snapdo": { const x=getSnaps().find(s=>s.at===v); if(!x) break; const r=parseBackup(x.data); if(!r){ toast("That snapshot couldn't be read"); break; }
+      snapshot("before restore"); S=normalise(r); readOnly=false; save(); ui.snapAsk=null; toast("Snapshot restored"); break; }
+    case "asidedo": { let raw=null; try{ raw=localStorage.getItem(v); }catch(e){} const r=raw && parseBackup(raw); if(!r){ toast("That data can't be read, so it was left as it is"); break; }
+      snapshot("before restore"); S=normalise(r); readOnly=false; loadProblem=null; save(); toast("Restored"); break; }
     case "restoreopen": ui.restore=!ui.restore; ui.errors=null; break;
     case "restorecancel": ui.restore=false; ui.restoreText=""; ui.errors=null; break;
-    case "restoredo": { const txt=(document.getElementById("restoretext")||{}).value||""; ui.restoreText=txt; const r=parseBackup(txt); if(!r){ ui.errors="That doesn't look like a Rituals backup. Nothing was changed."; break; } S=normalise(r); save(); ui.restore=false; ui.restoreText=""; ui.errors=null; toast("Backup restored"); break; }
+    case "restoredo": { snapshot("before restore"); const txt=(document.getElementById("restoretext")||{}).value||""; ui.restoreText=txt; const r=parseBackup(txt); if(!r){ ui.errors="That doesn't look like a Rituals backup. Nothing was changed."; break; } S=normalise(r); save(); ui.restore=false; ui.restoreText=""; ui.errors=null; toast("Backup restored"); break; }
     case "resetask": ui.resetAsk=true; break;
     case "resetcancel": ui.resetAsk=false; break;
-    case "resetdo": S.habits = DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})); ui.resetAsk=false; ui.edit=null; save(); toast("Rituals reset to defaults"); break;
+    case "resetdo": snapshot("before reset"); S.habits = DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})); ui.resetAsk=false; ui.edit=null; save(); toast("Rituals reset to defaults"); break;
     case "eraseask": ui.eraseAsk=true; break;
     case "erasecancel": ui.eraseAsk=false; break;
-    case "erasedo": S=freshState(); save(); ui.eraseAsk=false; ui.edit=null; toast("Everything erased"); BOOK=bookPages(); ui.loc=Math.max(0,locOf("day/"+todayKey())); break;
+    case "erasedo": snapshot("before erase"); S=freshState(); save(); ui.eraseAsk=false; ui.edit=null; toast("Everything erased"); BOOK=bookPages(); ui.loc=Math.max(0,locOf("day/"+todayKey())); break;
     default: return;
   }
   render();

@@ -29,27 +29,52 @@ function pageRank(p) {
   if (kind === "day") return 3;
   return 5;
 }
-function bookPages() {
+// The book is front matter, then "items" in order, then a blank page.
+// An item is a journal page, or a ritual week (its tracker plus its days).
+// Items start in date order; moving one in the Index saves S.order.
+function bookItems() {
   const today = todayKey();
   let last = today;
   for (const t of S.tasks) if (t.date > last) last = t.date;
   for (const k of Object.keys(S.log)) if (k > last) last = k;
   const first = S.startDate && S.startDate < today ? S.startDate : today;
-  const dated = [];
-  for (let m = mondayOf(first); m <= last; m = addDays(m, 7))
-    dated.push({ kind: "week", key: m, route: "week/" + m, date: m, rank: 2.5, title: "Week " + isoWeek(m) });
-  for (let d = first; d <= last; d = addDays(d, 1))
-    dated.push({ kind: "day", key: d, route: "day/" + d, date: d, rank: 4, title: weekdayName(d) + " " + parseKey(d).getDate() });
+  const items = [];
+  for (let m = mondayOf(first); m <= last; m = addDays(m, 7)) {
+    const pages = [{ kind: "week", key: m, route: "week/" + m, title: "Week " + isoWeek(m) }];
+    for (let i = 0; i < 7; i++) { const d = addDays(m, i); if (d >= first && d <= last) pages.push({ kind: "day", key: d, route: "day/" + d, title: weekdayName(d) + " " + parseKey(d).getDate() }); }
+    items.push({ key: "week:" + m, kind: "week", date: m, rank: 2.5, pages, title: "Week " + isoWeek(m) + " rituals",
+      sub: parseKey(m).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " to " + parseKey(addDays(m, 6)).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) });
+  }
   for (const p of S.pages) if (TPL[p.tpl])
-    dated.push({ kind: "page", id: p.id, route: "page/" + p.id, date: pageDate(p), rank: pageRank(p), title: p.title, created: p.created });
-  dated.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank || (a.created || "").localeCompare(b.created || ""));
+    items.push({ key: "page:" + p.id, kind: "page", id: p.id, date: pageDate(p), rank: pageRank(p), created: p.created, title: p.title, sub: periodLabel(p.period), tpl: p.tpl,
+      pages: [{ kind: "page", id: p.id, route: "page/" + p.id, title: p.title }] });
+  items.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank || (a.created || "").localeCompare(b.created || ""));
+  if (!Array.isArray(S.order) || !S.order.length) return items;
+  // Saved order first; anything new slots in by date, just before the first saved item that comes later.
+  const byKey = Object.fromEntries(items.map(i => [i.key, i]));
+  const out = S.order.filter(k => byKey[k]).map(k => byKey[k]);
+  for (const it of items) {
+    if (out.includes(it)) continue;
+    const at = out.findIndex(o => o.date > it.date);
+    out.splice(at < 0 ? out.length : at, 0, it);
+  }
+  return out;
+}
+function bookPages() {
   return [
     { kind: "cover", route: "cover", title: "Cover" },
+    { kind: "title", route: "title", title: "Title page" },
     { kind: "why", route: "why", title: "How this journal works" },
     { kind: "index", route: "index", title: "Index" },
-    ...dated,
+    ...bookItems().flatMap(i => i.pages),
     { kind: "end", route: "end", title: "A blank page" },
   ];
+}
+function moveItem(key, to) {
+  const keys = bookItems().map(i => i.key), from = keys.indexOf(key); if (from < 0) return;
+  to = Math.max(0, Math.min(keys.length - 1, to));
+  keys.splice(to, 0, keys.splice(from, 1)[0]);
+  S.order = keys; save();
 }
 let BOOK = [];
 const locOf = route => BOOK.findIndex(d => d.route === route);
@@ -86,7 +111,7 @@ for (const type of ["pointerdown", "click", "input", "change", "submit", "focusi
 
 /* ---------- rendering ---------- */
 const RENDER = kind => ({
-  cover: renderCover, why: renderWhy, index: renderJournal, week: renderWeek,
+  cover: renderCover, title: renderTitlePage, why: renderWhy, index: renderJournal, week: renderWeek,
   day: renderToday, page: renderPage, end: renderEnd,
 })[kind];
 function renderBook() {
@@ -126,15 +151,7 @@ function renderBook() {
   if (r && location.hash !== "#" + r) history.replaceState(null, "", "#" + r);
 }
 
-function renderCover() {
-  app.innerHTML = `<div class="cover-face">
-    <div class="cover-band" aria-hidden="true"></div>
-    <div class="cover-emboss" aria-hidden="true">${coverMark()}</div>
-    <h1 class="cover-title">Rituals</h1>
-    <p class="cover-sub">${esc(String(new Date().getFullYear()))}</p>
-    <button class="cover-open" data-flip="1">Open the journal</button>
-  </div>`;
-}
+function renderCover() { app.innerHTML = coverFace(false); }
 function coverMark() {
   return `<svg viewBox="0 0 64 64"><defs><mask id="cm"><rect width="64" height="64" fill="#fff"/><circle cx="34" cy="26" r="13" fill="#000"/></mask></defs>
     <circle cx="27" cy="31" r="16" fill="currentColor" mask="url(#cm)"/><circle cx="46" cy="18" r="5" fill="currentColor"/>
@@ -272,6 +289,9 @@ function bookBoot() {
   try { fresh = !sessionStorage.getItem("rituals.session"); sessionStorage.setItem("rituals.session", "1"); } catch (_) {}
   // A fresh launch opens on today; a reload in the same session keeps your place.
   if (fresh && /^#(day|week)\//.test(location.hash)) history.replaceState(null, "", "#today");
+  if (fresh && cover().openOnCover && !/^#(page|edit|library)/.test(location.hash)) history.replaceState(null, "", "#cover");
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
+  dailySnapshot();
   const r = routeFromHash();
   BOOK = bookPages();
   ui.view = r.view;
