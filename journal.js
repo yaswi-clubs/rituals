@@ -174,6 +174,8 @@ function renderJournal() {
     <ul class="idx idx-front"><li><a class="idx-row" href="#cover"><span class="idx-ico">${icon("book")}</span><span class="idx-t">Cover<span class="idx-sub">design it in settings</span></span><span class="idx-p"></span></a></li></ul>`;
   if (arranging) h += `<p class="small muted">Drag the handle or use the arrows. Every page can move, including today's. The book, its page numbers and page turns follow this order.</p>`;
   h += `<ol class="idx idx-items ${arranging ? "arranging" : ""}">`;
+  const slot = (key, title, pos = "after") => `<li class="ix-slot"><button data-a="j-insert-at" data-v="${esc(key)}" data-pos="${pos}" aria-label="Add a page ${pos} ${esc(title)}"><span>+ add a page here</span></button></li>`;
+  if (items.length) h += slot(items[0].key, items[0].title, "before");
   if (arranging) {
     items.forEach((it, i) => {
       const first = it.pages[0].route, isToday = it.key === "day:" + today;
@@ -182,7 +184,7 @@ function renderJournal() {
       h += `<li class="ix grp-${groupFor(it)} ${isToday ? "is-today" : ""}" data-key="${esc(it.key)}"><span class="ix-handle" data-drag="${esc(it.key)}" aria-hidden="true">⋮⋮</span><span class="idx-row is-static">${inner}</span>
         <span class="ix-move"><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i - 1}" ${i ? "" : "disabled"} aria-label="Move ${esc(it.title)} up">&uarr;</button><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i + 1}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Move ${esc(it.title)} down">&darr;</button>
         <button data-a="j-rm" data-v="${esc(it.key)}" ${canRemove ? "" : `disabled title="The Index stays in the book: the Journal tab opens it"`} aria-label="${del ? "Delete" : "Remove"} ${esc(it.title)}">&times;</button></span>
-        ${ui.rmAsk === it.key ? `<div class="confirm ix-confirm"><p>Delete "${esc(it.title)}", its stickers and drawings? This can't be undone unless you restore a snapshot.</p><div class="btns"><button class="btn danger" data-a="j-rmdo" data-v="${esc(it.key)}">Delete page</button><button class="btn quiet" data-a="j-rmno">Keep it</button></div></div>` : ""}</li>`;
+        ${ui.rmAsk === it.key ? `<div class="confirm ix-confirm"><p>Delete "${esc(it.title)}", its stickers and drawings? This can't be undone unless you restore a snapshot.</p><div class="btns"><button class="btn danger" data-a="j-rmdo" data-v="${esc(it.key)}">Delete page</button><button class="btn quiet" data-a="j-rmno">Keep it</button></div></div>` : ""}</li>` + slot(it.key, it.title);
     });
   } else {
     // runs of ritual days read as one line
@@ -195,10 +197,11 @@ function renderJournal() {
         const fmt = d => parseKey(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
         const target = hasToday ? "day/" + today : a.pages[0].route;
         h += `<li class="ix grp-rituals"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>`;
+        h += slot(z.key, z.title + "'s rituals");
         i = j2; continue;
       }
       const first = it.pages[0].route;
-      h += `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>`;
+      h += `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>` + slot(it.key, it.title);
     }
   }
   h += `</ol>`;
@@ -233,9 +236,13 @@ function periodPicker(id, kind, value) {
 function renderLibrary() {
   let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the journal">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
     <p class="muted">Pick a template. Dated pages ask which day, week, month or year they're for, so you can plan ahead or fill in the past.</p>`;
-  if (ui.insert) h += `<div class="ins-banner"><span>Adding a page</span>
-      <span class="seg" role="group" aria-label="Where">${["before", "after"].map(v => `<button data-a="j-inspos" data-v="${v}" aria-pressed="${ui.insert.pos === v}">${v}</button>`).join("")}</span>
-      <span class="ins-title">${esc(ui.insert.title)}</span><button class="linkbtn" data-a="j-inscancel">add by date instead</button></div>`;
+  if (ui.insert) {
+    const opts = ui.insert.after ? [["before", "Before"], ["after", "After"], ["date", "By date"]] : [["date", "By date"], ["end", "At the end"]];
+    const say = { before: `before ${ui.insert.title}`, after: `after ${ui.insert.title}`, date: "where its date falls in the book", end: "at the end of the book" }[ui.insert.pos];
+    h += `<div class="ins-banner"><span class="ins-where">Where</span>
+      <span class="seg" role="group" aria-label="Where the new page goes">${opts.map(([v, l]) => `<button data-a="j-inspos" data-v="${v}" aria-pressed="${ui.insert.pos === v}">${l}</button>`).join("")}</span>
+      <span class="ins-say">The new page goes ${esc(say)}.</span></div>`;
+  }
   for (const g of COLLECTIONS) {
     h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><div class="lib">`;
     for (const t of TEMPLATES.filter(t => t.group === g)) {
@@ -255,7 +262,9 @@ function libPanel(t) {
       <div class="two"><label class="field"><span>From</span><input type="date" class="line" data-rit="0" value="${r[0]}"></label><label class="field"><span>To</span><input type="date" class="line" data-rit="1" value="${r[1]}"></label></div>
       <div class="btns"><button class="btn" data-a="j-ritadd">Add to the book</button><button class="btn quiet" data-a="j-libcancel">Cancel</button></div></div>`;
   }
+  const pr = predictPlacement(t.id, ui.ppLib);
   return `<div class="lib-panel"><p class="brush">${esc(t.name)} for</p>${periodPicker("lib", t.period, ui.ppLib)}
+    <p class="small muted ins-predict">It'll be page ${pr.page}${pr.after ? `, after ${esc(pr.after)}` : ""}.</p>
     <div class="btns"><button class="btn" data-a="j-create" data-v="${t.id}">Add page</button><button class="btn quiet" data-a="j-libcancel">Cancel</button></div></div>`;
 }
 function renderPage() {
@@ -508,7 +517,7 @@ function journalClick(a, el) {
   const p = el.dataset.p ? pageById(el.dataset.p) : pageById(ui.pageId);
   const k = el.dataset.b, i = +el.dataset.i, j = el.dataset.j, f = el.dataset.f, n = +el.dataset.n;
   switch (a) {
-    case "j-lib": ui.insert = null; ui.libFrom = BOOK[ui.loc] ? BOOK[ui.loc].route : "index"; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
+    case "j-lib": ui.insert = { after: null, title: "", pos: "date", fromIndex: true }; ui.libFrom = BOOK[ui.loc] ? BOOK[ui.loc].route : "index"; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
     case "j-insert": {
       const leaf = el.closest(".leaf"), route = leaf ? leaf.dataset.route : "end", d = BOOK[locOf(route)];
       const key = itemKeyForRoute(route), item = key && allItems().find(i => i.key === key);
@@ -516,7 +525,11 @@ function journalClick(a, el) {
       ui.libFrom = route; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
     }
     case "j-inspos": ui.insert.pos = el.dataset.v; break;
-    case "j-inscancel": ui.insert = null; break;
+    case "j-insert-at": {
+      const key = el.dataset.v, item = allItems().find(i => i.key === key);
+      ui.insert = { after: key, title: item ? item.title + (item.kind === "day" ? "'s rituals" : "") : "", pos: el.dataset.pos || "after" };
+      ui.libFrom = "index"; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
+    }
     case "j-libclose": { const back = ui.libFrom || "index"; ui.insert = null; jumpTo(back, { instant: true }); return true; }
     case "j-today": jumpTo("day/" + todayKey()); return true;
     case "j-new": {
@@ -645,7 +658,7 @@ let ixDrag = null;
 document.addEventListener("pointerdown", e => {
   const hnd = e.target.closest("[data-drag]"); if (!hnd) return;
   e.preventDefault(); e.stopPropagation();
-  const li = hnd.closest("li.ix"), rows = [...li.parentElement.children];
+  const li = hnd.closest("li.ix"), rows = [...li.parentElement.children].filter(r => r.classList.contains("ix"));
   const mids = rows.map(r => { const rr = r.getBoundingClientRect(); return rr.top + rr.height / 2; });
   ixDrag = { key: hnd.dataset.drag, li, rows, mids, y0: e.clientY, from: rows.indexOf(li), to: rows.indexOf(li), h: li.getBoundingClientRect().height };
   li.classList.add("dragging");
@@ -698,9 +711,29 @@ document.addEventListener("change", e => {
 }, true);
 
 function placeInserted(keys, what = "", done = "Added") {
-  if (ui.insert) {
-    placeKeys(keys, ui.insert.after, ui.insert.pos);
-    toast(`${done} ${ui.insert.pos} ${ui.insert.title}${what ? ", " + what : ""}`);
-    ui.insert = null;
-  } else toast(done + (what ? " " + what : " to the book"));
+  const ins = ui.insert; ui.insert = null;
+  if (ins && ins.pos !== "date") placeKeys(keys, ins.pos === "end" ? null : ins.after, ins.pos);
+  BOOK = bookPages();
+  const first = keys[0], item = first && allItems().find(i => i.key === first), l = item ? locOf(item.pages[0].route) : -1;
+  const order = bookItems().map(i => i.key), prev = first ? allItems().find(i => i.key === order[order.indexOf(first) - 1]) : null;
+  toast(`${done}${what ? " " + what : ""}${l > 0 ? ` as page ${l}` : ""}${prev ? `, after ${prev.title}` : ""}`);
+}
+// Where would a new page land? Build the book with a stand-in page, read its position, then put things back.
+function predictPlacement(tplId, period) {
+  const fake = { id: "__new", tpl: tplId, title: TPL[tplId].name, period: period ?? currentPeriod(TPL[tplId].period), created: new Date().toISOString(), data: {} };
+  const savedOrder = S.order; S.pages.push(fake);
+  try {
+    let keys = bookItems().map(i => i.key);
+    const ins = ui.insert;
+    if (ins && ins.pos !== "date") {
+      keys = keys.filter(k => k !== "page:__new");
+      let at = ins.pos === "end" || !ins.after ? -1 : keys.indexOf(ins.after);
+      at = at < 0 ? keys.length : (ins.pos === "before" ? at : at + 1);
+      keys.splice(at, 0, "page:__new");
+    }
+    const all = Object.fromEntries(allItems().map(x => [x.key, x]));
+    let n = 1; for (const k of keys) { if (k === "page:__new") break; n += all[k] ? all[k].pages.length : 0; }
+    const prev = keys[keys.indexOf("page:__new") - 1];
+    return { page: n, after: prev && all[prev] ? all[prev].title : null };
+  } finally { S.pages.pop(); S.order = savedOrder; }
 }

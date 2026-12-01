@@ -105,7 +105,8 @@ function snapshot(reason){
   if(!raw) return;
   const l = getSnaps().filter(x=>!(reason==="daily" && x.reason==="daily" && x.day===todayKey()));
   l.push({at:new Date().toISOString(), day:todayKey(), reason, data:raw});
-  while(l.length>6) l.shift();
+  const keep = (S && S.settings && S.settings.keepVersions) || 6;
+  while(l.length>keep) l.shift();
   putSnaps(l);
 }
 function dailySnapshot(){ if(!getSnaps().some(x=>x.reason==="daily" && x.day===todayKey())) snapshot("daily"); }
@@ -357,51 +358,7 @@ function renderWhy(){
 }
 
 /* ---------- render: edit ---------- */
-function renderEdit(){
-  let h = `<p><a class="linkbtn" href="#index">&lsaquo; back to the journal</a></p><h1>Settings</h1>`;
-  if(loadProblem) h += `<div class="confirm warnbox"><p><strong>${esc(loadProblem)}.</strong></p><p class="small">Nothing was thrown away: the old data was set aside on this device. You can restore it below, under Backup.</p></div>`;
-  h += lookSection() + coverSection();
-  h += `<div><h2 class="tape tasks">Rituals</h2></div><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
-  for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
-    h += `<div><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}</h2></div><ul class="hlist">`;
-    const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
-    for(const x of hs){
-      const open = ui.edit===x.id;
-      h += `<li class="hitem"><button class="hsum" data-a="editopen" data-id="${x.id}" aria-expanded="${open}">
-        <span class="t">${esc(fmtTime(x.time))}</span><span>${esc(x.label)}</span><span class="d">${esc(daysText(x.days))}</span></button>
-        ${open?editForm():""}</li>`;
-    }
-    if(ui.edit==="new:"+sec) h += `<li class="hitem">${editForm()}</li>`;
-    h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
-  }
-
-
-  h += `<div><h2 class="tape tasks alt">Backup</h2></div>
-    <p class="small muted">Everything lives on this device only. Keep a copy somewhere safe now and then.</p>
-    <div class="btns"><button class="btn" data-a="copy">Copy backup</button><button class="btn quiet" data-a="download">Download .json</button><button class="btn quiet" data-a="restoreopen">Restore</button></div>`;
-  if(ui.restore){
-    h += `<div class="confirm"><label class="field"><span>Paste a backup, or choose a file</span>
-      <textarea class="box" id="restoretext" spellcheck="false">${esc(ui.restoreText)}</textarea></label>
-      <input type="file" id="restorefile" accept="application/json,.json" style="margin-top:8px;font-size:14px">
-      ${ui.errors?`<p class="err">${esc(ui.errors)}</p>`:""}
-      <p class="small">Restoring replaces everything on this device with the backup.</p>
-      <div class="btns"><button class="btn" data-a="restoredo">Replace with backup</button><button class="btn quiet" data-a="restorecancel">Cancel</button></div></div>`;
-  }
-
-  const snaps = getSnaps().slice().reverse(), aside = setAsideList().reverse();
-  h += `<h3 class="plabel">Snapshots on this device</h3><p class="small muted">A copy is kept each day you open the journal, and before any erase, reset or restore. The last six are kept.</p>`;
-  h += snaps.length ? `<ul class="rows snaps">${snaps.map((x,i)=>`<li class="jrow"><span class="sig">&#9711;</span><span>${esc(new Date(x.at).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))} <span class="small muted">${esc(x.reason)}, ${esc(summarise(x.data))}</span></span>
-      ${ui.snapAsk===x.at?`<span><button class="btn" data-a="snapdo" data-v="${esc(x.at)}">Restore</button> <button class="linkbtn" data-a="snapno">keep current</button></span>`:`<button class="linkbtn" data-a="snapask" data-v="${esc(x.at)}">restore</button>`}</li>`).join("")}</ul>` : `<p class="small faint">None yet.</p>`;
-  if(aside.length) h += `<h3 class="plabel">Set aside</h3><p class="small muted">Saved data that couldn't be loaded. It's kept here untouched.</p><ul class="rows snaps">${aside.map(k=>{ let raw=""; try{raw=localStorage.getItem(k)||"";}catch(e){}
-      return `<li class="jrow"><span class="sig">!</span><span>${esc(new Date(k.slice(ASIDE_PREFIX.length)).toLocaleString("en-GB"))} <span class="small muted">${esc(summarise(raw))}</span></span><button class="linkbtn" data-a="asidedo" data-v="${esc(k)}">restore</button></li>`;}).join("")}</ul>`;
-  h += `<div><h2 class="tape tasks">Start again</h2></div>`;
-  if(ui.resetAsk) h += `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and journal stay.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`;
-  else h += `<div class="btns"><button class="btn quiet" data-a="resetask">Reset rituals to defaults</button></div>`;
-  if(ui.eraseAsk) h += `<div class="confirm"><p>Erase everything on this device: rituals, ticks, tasks and journal? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="erasedo">Erase everything</button><button class="btn quiet" data-a="erasecancel">Keep it</button></div></div>`;
-  else h += `<div class="btns"><button class="btn quiet danger" data-a="eraseask">Erase everything</button></div>`;
-  h += `<p class="small faint" style="margin-top:22px">Works offline once loaded. No account, no tracking. Everything stays on this device.</p>`;
-  app.innerHTML = h;
-}
+function renderEdit(){ renderSettings(); }
 function daysText(d){
   const s=[...d].sort((a,b)=>a-b).join(",");
   if(s==="1,2,3,4,5,6,7") return "every day";
@@ -505,7 +462,7 @@ document.addEventListener("click", e=>{
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
     case "openrow": ui.open = ui.open===id?null:id; break;
-    case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.view="edit"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.pushState(null,"","#edit"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
+    case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.view="edit"; ui.setSec="rituals"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.pushState(null,"","#edit/rituals"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
     case "tasktoggle": { const t=S.tasks.find(x=>x.id===id); t.status = t.status==="open"?"done":"open"; save(); break; }
     case "opentask": ui.taskOpen = ui.taskOpen===id?null:id; break;
     case "taskset": { const t=S.tasks.find(x=>x.id===id); if(v==="moved") moveTask(t); else t.status=v; ui.taskOpen=null; save(); if(v==="moved") toast("Moved to tomorrow"); break; }
@@ -523,8 +480,8 @@ document.addEventListener("click", e=>{
     case "delcancel": ui.confirm=null; break;
     case "deldo": { const label = ui.draft.label; S.habits = S.habits.filter(h=>h.id!==ui.edit); ui.edit=null; ui.confirm=null; save(); toast(`Deleted "${label}"`); break; }
     case "theme": S.settings.theme=v; save(); break;
-    case "copy": copyText(backupJSON()); return;
-    case "download": { const blob=new Blob([backupJSON()],{type:"application/json"}); const u=URL.createObjectURL(blob); const l=document.createElement("a"); l.href=u; l.download="rituals-backup-"+todayKey()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); toast("Backup downloaded"); return; }
+    case "copy": copyText(backupJSON()); S.settings.lastBackup=new Date().toISOString(); save(); return;
+    case "download": { const blob=new Blob([backupJSON()],{type:"application/json"}); const u=URL.createObjectURL(blob); const l=document.createElement("a"); l.href=u; l.download="rituals-backup-"+todayKey()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); toast("Backup downloaded"); S.settings.lastBackup=new Date().toISOString(); save(); renderKeepScroll(); return; }
     case "snapask": ui.snapAsk=v; break;
     case "snapno": ui.snapAsk=null; break;
     case "snapdo": { const x=getSnaps().find(s=>s.at===v); if(!x) break; const r=parseBackup(x.data); if(!r){ toast("That snapshot couldn't be read"); break; }

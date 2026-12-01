@@ -709,6 +709,69 @@ body.drawing .leaf-insert{display:none}
 .ins-banner{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:10px 0 4px; padding:10px 12px; border-left:3px solid var(--marigold); background:var(--hi); border-radius:0 10px 10px 0}
 .ins-banner .seg button{min-height:36px}
 .ins-title{font-weight:600}
+
+/* ===== settings ===== */
+.settings h1{font-size:32px; margin:8px 0 4px}
+.set-back{display:inline-flex; align-items:center; min-height:44px; padding-left:0}
+.set-alert{display:block; margin:12px 0; padding:12px 14px; border-left:3px solid var(--marigold); background:var(--hi); border-radius:0 12px 12px 0; color:var(--ink); text-decoration:none}
+.set-alert.soft{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.set-alert.soft p{margin:0; flex:1 1 200px}
+.set-quick{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:14px 0 6px}
+.set-quick > span{color:var(--pencil)}
+.set-list{list-style:none; padding:0; margin:12px 0 0; border-top:1px dashed var(--rule)}
+.set-row{display:grid; grid-template-columns:44px 1fr 20px; align-items:center; gap:10px; min-height:68px; padding:6px 0; border-bottom:1px dashed var(--rule); color:var(--ink); text-decoration:none}
+.set-row:hover .set-chev,.set-row:focus-visible .set-chev{transform:translateX(3px)}
+.set-ico svg{width:36px; height:36px; display:block; color:var(--ink)}
+.set-txt{display:flex; flex-direction:column; min-width:0}
+.set-t{font-size:18px; font-weight:600; font-variation-settings:"INFM" 80}
+.set-s{font-size:14px; color:var(--pencil); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.set-chev{font-size:24px; color:var(--ink-faint); transition:transform .15s}
+.set-minor{margin-top:18px}
+.set-minor .set-row{min-height:56px}
+.set-foot{margin-top:22px}
+.set-h{font-size:16px; margin:22px 0 4px; color:var(--pencil); font-weight:600; font-variation-settings:"INFM" 90}
+.set-h.first{margin-top:0}
+.set-sticky{position:sticky; top:0; z-index:5; padding:6px 0 4px; background:linear-gradient(var(--paper) 85%, transparent)}
+.cover-sticky .coverprev{margin:0 auto}
+.set-card{margin:18px 0 0; padding:14px 14px 10px; border:1.5px solid var(--rule); border-radius:14px 11px 15px 12px}
+.danger-zone{border-style:dashed; border-color:color-mix(in srgb, var(--rule) 50%, #E46B6B)}
+.set-reset{margin-top:18px}
+.presets{display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px}
+.preset{display:flex; flex-direction:column; align-items:stretch; gap:6px; border:1.5px solid var(--rule); background:transparent; border-radius:12px 10px 13px 9px; padding:6px; color:var(--ink)}
+.preset[aria-pressed="true"]{border-color:var(--ink); background:var(--hi)}
+.preset-page{position:relative; height:70px; border-radius:4px 8px 8px 4px; box-shadow:1px 1px 0 rgba(0,0,0,.08), 2px 2px 0 rgba(0,0,0,.05); overflow:hidden}
+.preset-tape{position:absolute; left:6px; top:8px; width:40px; height:12px; transform:rotate(-3deg); opacity:.9}
+.preset-aa{position:absolute; left:8px; bottom:6px; font-size:20px; font-weight:600; font-style:normal}
+.preset-dots{position:absolute; right:6px; bottom:8px; display:flex; gap:3px}
+.preset-dots i{width:10px; height:10px; border-radius:50%; display:block}
+.preset-name{font-size:13.5px; text-align:center}
+.vers{list-style:none; padding:0; margin:8px 0 0}
+.ver{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 0; border-bottom:1px dashed var(--rule)}
+.ver.is-asking{display:block}
+.ver-txt{display:flex; flex-direction:column}
+.ver-acts{display:flex; gap:2px}
+.ver-acts .linkbtn{padding:8px 6px; min-height:40px}
+.ver-del{color:color-mix(in srgb, var(--ink-soft) 70%, #C24545)}
+.ver-hidden summary{cursor:pointer; color:var(--pencil); min-height:44px; display:flex; align-items:center}
+
+/* ===== add points between Index rows ===== */
+.ix-slot{list-style:none; position:relative; height:0}
+.ix-slot button{position:absolute; left:0; right:0; top:-11px; height:22px; border:0; background:none; padding:0; z-index:3; opacity:0; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:opacity .12s}
+.ix-slot button::before{content:""; position:absolute; left:40px; right:0; top:50%; border-top:1.5px dashed var(--ink-soft)}
+.ix-slot button span{position:relative; background:var(--paper); padding:1px 10px; border:1.5px solid var(--ink-soft); border-radius:12px 10px 13px 9px; font-size:12.5px; color:var(--ink)}
+@media (hover:hover){ .idx-items:not(.arranging) .ix-slot button:hover, .idx-items:not(.arranging) .ix-slot button:focus-visible{opacity:1} }
+@media (hover:none){ .idx-items:not(.arranging) .ix-slot{display:none} }
+.idx-items:not(.arranging) .ix-slot button:focus-visible{opacity:1}
+.arranging .ix-slot{height:34px}
+.arranging .ix-slot button{top:0; height:34px; opacity:1}
+.arranging .ix-slot button::before{border-top-color:var(--rule)}
+.arranging .ix-slot button span{color:var(--pencil); border-color:var(--rule); border-style:dashed}
+.arranging .ix-slot button:hover span,.arranging .ix-slot button:focus-visible span{color:var(--ink); border-color:var(--ink-soft)}
+@media (prefers-reduced-motion: reduce){.ix-slot button{transition:none}}
+.ins-banner{flex-direction:column; align-items:flex-start}
+.ins-where{color:var(--pencil); font-size:14px}
+.ins-say{font-size:15px}
+.ins-predict{margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -732,6 +795,7 @@ body.drawing .leaf-insert{display:none}
 <script src="colouring.js"></script>
 <script src="draw.js"></script>
 <script src="look.js"></script>
+<script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
 </body>

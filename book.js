@@ -292,14 +292,18 @@ const LEGACY = { today: () => "day/" + todayKey(), week: () => "week/" + mondayO
 function routeFromHash() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h) return { view: "book", route: "day/" + todayKey() };
-  if (h === "edit") return { view: "edit" };
+  if (h === "edit" || h === "settings" || h.startsWith("edit/")) return { view: "edit", sec: h.split("/")[1] || null };
   if (h === "library") return { view: "library" };
   if (LEGACY[h]) return { view: "book", route: LEGACY[h]() };
   return { view: "book", route: h };
 }
 function followHash() {
   const r = routeFromHash();
-  if (r.view !== "book") { if (ui.view !== r.view) { ui.view = r.view; render(); window.scrollTo(0, 0); } return; }
+  if (r.view !== "book") {
+    const sec = r.sec || null;
+    if (ui.view !== r.view || ui.setSec !== sec) { ui.view = r.view; ui.setSec = sec; ui.verAsk = null; ui.restore = false; ui.resetAsk = false; ui.eraseAsk = false; render(); window.scrollTo(0, 0); }
+    return;
+  }
   BOOK = bookPages();
   const l = locOf(r.route);
   if (ui.view === "book" && l === ui.loc) return;
@@ -318,7 +322,7 @@ function bookBoot() {
   dailySnapshot();
   const r = routeFromHash();
   BOOK = bookPages();
-  ui.view = r.view;
+  ui.view = r.view; ui.setSec = r.sec || null;
   ui.loc = r.view === "book" ? Math.max(0, locOf(r.route)) : locOf("day/" + todayKey());
   if (ui.loc < 0) ui.loc = 0;
   ui.activeLoc = ui.loc;

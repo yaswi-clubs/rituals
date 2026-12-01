@@ -1,0 +1,216 @@
+"use strict";
+/* =========================================================
+   Settings: a short home screen that opens five sections.
+   Home shows what each section is set to now, so most visits
+   end there. Risky actions live at the bottom of Versions and backup.
+   ========================================================= */
+
+const SET_SECTIONS = [
+  { id: "appearance", title: "Appearance", icon: "c-rainbow", desc: "Colours, paper, ink and handwriting" },
+  { id: "cover", title: "Cover and title page", icon: "book", desc: "The outside of the journal and its first page" },
+  { id: "rituals", title: "Rituals", icon: "c-sun", desc: "Your morning and evening routine" },
+  { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, and backups to keep elsewhere" },
+];
+const PRESETS = [
+  { id: "classic", name: "Classic", look: { palette: "classic", paper: "cool", pattern: "dots", ink: "navy", font: "shantell", size: "m" } },
+  { id: "pastel", name: "Soft pastel", look: { palette: "pastel", paper: "blush", pattern: "dots", ink: "plum", font: "patrick", size: "m" } },
+  { id: "kraft", name: "Kraft notebook", look: { palette: "earthy", paper: "kraft", pattern: "grid", ink: "sepia", font: "kalam", size: "m" } },
+  { id: "seaside", name: "Seaside", look: { palette: "ocean", paper: "mint", pattern: "lines", ink: "forest", font: "shantell", size: "m" } },
+  { id: "minimal", name: "Minimal", look: { palette: "mono", paper: "ivory", pattern: "blank", ink: "black", font: "neat", size: "m" } },
+];
+
+function renderSettings() {
+  const sec = ui.setSec;
+  const back = sec ? `<a class="linkbtn set-back" href="#edit">&lsaquo; Settings</a>` : `<a class="linkbtn set-back" href="#index">&lsaquo; Journal</a>`;
+  const screen = { appearance: appearanceScreen, cover: coverScreen, rituals: ritualsScreen, data: dataScreen }[sec] || settingsHome;
+  app.innerHTML = `<div class="settings">${back}${screen()}</div>`;
+}
+
+/* ---------- home ---------- */
+const optName = (key, v) => { const o = LOOK[key].opts[v]; return o ? o.name : v; };
+function backupAge() {
+  const t = S.settings.lastBackup; if (!t) return null;
+  return Math.floor((Date.now() - new Date(t)) / 864e5);
+}
+function backupLine() {
+  const d = backupAge();
+  if (d === null) return "No backup downloaded yet";
+  return d === 0 ? "Last backup today" : d === 1 ? "Last backup yesterday" : `Last backup ${d} days ago`;
+}
+function settingsHome() {
+  const L = look(), C = cover(), snaps = getSnaps();
+  const morning = S.habits.filter(h => h.section === "morning").length, evening = S.habits.length - morning;
+  const summary = {
+    appearance: `${optName("palette", L.palette)}, ${optName("paper", L.paper).toLowerCase()}, ${optName("pattern", L.pattern).toLowerCase()}`,
+    cover: `"${C.title || "Rituals"}", ${C.colour} ${C.texture}`,
+    rituals: `${S.habits.length} rituals: ${morning} morning, ${evening} evening`,
+    data: `${snaps.length} ${snaps.length === 1 ? "version" : "versions"} kept. ${backupLine()}`,
+  };
+  let h = `<h1>Settings</h1>`;
+  if (loadProblem) h += `<a class="set-alert" href="#edit/data"><strong>${esc(loadProblem)}.</strong> The old data was set aside, not lost. Open Versions and backup to restore it.</a>`;
+  const age = backupAge();
+  if (age === null || age > 7) h += `<div class="set-alert soft"><p>Everything lives only on this device. ${age === null ? "You haven't downloaded a backup yet." : `Your last backup was ${age} days ago.`}</p>
+      <button class="btn" data-a="download">Download a backup</button></div>`;
+  h += `<div class="set-quick"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
+      ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>`;
+  h += `<ul class="set-list">${SET_SECTIONS.map(s => `<li><a class="set-row" href="#edit/${s.id}">
+      <span class="set-ico">${STICKER_BY_ID[s.icon].svg}</span>
+      <span class="set-txt"><span class="set-t">${s.title}</span><span class="set-s">${esc(summary[s.id])}</span></span>
+      <span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li>`).join("")}</ul>`;
+  h += `<ul class="set-list set-minor"><li><a class="set-row" href="#why"><span class="set-ico">${STICKER_BY_ID.key.svg}</span><span class="set-txt"><span class="set-t">How this journal works</span><span class="set-s">The research behind each feature</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li></ul>`;
+  h += `<p class="small faint set-foot">Works offline once loaded. No account, no tracking. Everything stays on this device.</p>`;
+  return h;
+}
+
+/* ---------- appearance ---------- */
+function presetCard(p) {
+  const pal = LOOK.palette.opts[p.look.palette].a, paper = LOOK.paper.opts[p.look.paper].c, ink = LOOK.ink.opts[p.look.ink].day, f = LOOK.font.opts[p.look.font];
+  const L = look(), on = Object.entries(p.look).every(([k, v]) => L[k] === v);
+  const pat = { dots: `radial-gradient(circle, ${ink}33 1px, transparent 1.4px) 0 0/9px 9px`, lines: `linear-gradient(transparent 11px, ${ink}2a 11px, ${ink}2a 12px) 0 0/100% 12px`,
+    grid: `linear-gradient(${ink}22 1px, transparent 1px) 0 0/9px 9px, linear-gradient(90deg, ${ink}22 1px, transparent 1px) 0 0/9px 9px`, blank: "none" }[p.look.pattern];
+  return `<button class="preset" data-preset="${p.id}" aria-pressed="${on}">
+    <span class="preset-page" style="background:${pat === "none" ? "" : pat + ","} ${paper}; color:${ink}">
+      <span class="preset-tape" style="background:${pal[0]}"></span><span class="preset-aa" style="font-family:${f.family}, cursive">Aa</span>
+      <span class="preset-dots">${pal.map(c => `<i style="background:${c}"></i>`).join("")}</span></span>
+    <span class="preset-name">${p.name}</span></button>`;
+}
+function appearanceScreen() {
+  const L = look();
+  return `<h1>Appearance</h1><p class="muted">Start from a ready-made look, then fine-tune. Changes apply straight away.</p>
+    <div class="set-sticky">${lookPreview()}</div>
+    <h3 class="set-h">Ready-made looks</h3><div class="presets">${PRESETS.map(presetCard).join("")}</div>
+    <h3 class="set-h">Colours and paper</h3>${swatchRow("look", "palette", L.palette)}${swatchRow("look", "paper", L.paper)}${swatchRow("look", "pattern", L.pattern)}
+    <h3 class="set-h">Ink and handwriting</h3>${swatchRow("look", "ink", L.ink)}${swatchRow("look", "font", L.font)}${swatchRow("look", "size", L.size)}
+    <h3 class="set-h">Night</h3>
+    <div class="field"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
+      ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>
+    ${swatchRow("look", "night", L.night)}
+    <p class="set-reset"><button class="linkbtn" data-look="reset">Back to the original look</button></p>`;
+}
+function lookPreview() {
+  return `<div class="lookprev" aria-hidden="true"><div class="lookprev-page">
+      <span class="tape morning lp-tape">Morning</span>
+      <div class="lp-row"><span class="lp-t">6:45</span><svg viewBox="0 0 24 24" class="lp-x"><path d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg><span><span class="cue">After I get up,</span> I do yoga.</span></div>
+      <div class="lp-row"><span class="lp-t">7:00</span><span class="lp-dot"></span><span><span class="cue">After yoga,</span> I sit for ten minutes.</span></div>
+      <span class="lp-note">One miss changes nothing.</span><span class="tape evening lp-tape3">Evening</span>
+    </div></div>`;
+}
+
+/* ---------- cover ---------- */
+function coverScreen() {
+  const C = cover(), t = S.settings.titlepage || {};
+  return `<h1>Cover and title page</h1><p class="muted">The cover is the outside of the journal. The title page is the first page inside it.</p>
+    <div class="set-sticky cover-sticky"><div class="coverprev">${coverFace(true)}</div></div>
+    <h3 class="set-h">Words</h3>
+    <div class="two"><label class="field"><span>Title</span><input class="line" data-coverf="title" value="${esc(C.title)}" maxlength="28"></label>
+    <label class="field"><span>Under the title</span><input class="line" data-coverf="sub" value="${esc(C.sub)}" placeholder="${new Date().getFullYear()}" maxlength="28"></label></div>
+    <h3 class="set-h">Material</h3>${swatchRow("cover", "colour", C.colour)}${swatchRow("cover", "texture", C.texture)}
+    <h3 class="set-h">Details</h3>${swatchRow("cover", "emblem", C.emblem)}${swatchRow("cover", "band", C.band)}
+    <h3 class="set-h">When the journal opens</h3>
+    <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, instead of today</label>
+    <h3 class="set-h">Title page</h3>
+    <p class="muted small">${t.owner ? `Belongs to ${esc(t.owner)}.` : "Add your name and a line to keep."}</p>
+    <p><a class="btn quiet" href="#title">Open the title page</a></p>`;
+}
+
+/* ---------- rituals ---------- */
+function ritualsScreen() {
+  let h = `<h1>Rituals</h1><p class="muted">Tap a ritual to change its words, time, tiny version or days. Times sort themselves.</p>`;
+  for (const [sec, title] of [["morning", "Morning"], ["evening", "Evening"]]) {
+    h += `<div><h2 class="tape ${sec} ${sec === "evening" ? "alt" : ""}">${title}</h2></div><ul class="hlist">`;
+    const hs = S.habits.filter(x => x.section === sec).sort((a, b) => mins(a.time) - mins(b.time));
+    for (const x of hs) {
+      const open = ui.edit === x.id;
+      h += `<li class="hitem"><button class="hsum" data-a="editopen" data-id="${x.id}" aria-expanded="${open}">
+        <span class="t">${esc(fmtTime(x.time))}</span><span>${esc(x.label)}</span><span class="d">${esc(daysText(x.days))}</span></button>
+        ${open ? editForm() : ""}</li>`;
+    }
+    if (ui.edit === "new:" + sec) h += `<li class="hitem">${editForm()}</li>`;
+    h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
+  }
+  h += `<h3 class="set-h">Start over</h3>`;
+  h += ui.resetAsk ? `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and pages stay. A version is kept first.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`
+    : `<p><button class="btn quiet" data-a="resetask">Reset rituals to the defaults</button></p>`;
+  return h;
+}
+
+/* ---------- versions and backup ---------- */
+const fmtAt = at => new Date(at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const REASON = { daily: "Daily copy", "before erase": "Before erasing", "before reset": "Before resetting rituals", "before restore": "Before restoring", "before delete": "Before deleting a page" };
+function versionRow(x, hidden) {
+  const ask = ui.verAsk && ui.verAsk.at === x.at ? ui.verAsk.what : null;
+  const label = `<span class="ver-txt"><span>${esc(fmtAt(x.at))}</span><span class="small muted">${esc(REASON[x.reason] || x.reason)}, ${esc(summarise(x.data))}</span></span>`;
+  if (ask === "restore") return `<li class="ver is-asking">${label}<div class="confirm"><p>Replace the journal on this device with this version? A copy of what's here now is kept first.</p>
+      <div class="btns"><button class="btn" data-ver="restore" data-v="${esc(x.at)}">Restore</button><button class="btn quiet" data-ver="cancel">Keep current</button></div></div></li>`;
+  if (ask === "delete") return `<li class="ver is-asking">${label}<div class="confirm"><p>Delete this version? This can't be undone.</p>
+      <div class="btns"><button class="btn danger" data-ver="delete" data-v="${esc(x.at)}">Delete version</button><button class="btn quiet" data-ver="cancel">Keep it</button></div></div></li>`;
+  return `<li class="ver">${label}<span class="ver-acts">
+      <button class="linkbtn" data-ver="ask-restore" data-v="${esc(x.at)}">restore</button>
+      <button class="linkbtn" data-ver="${hidden ? "unhide" : "hide"}" data-v="${esc(x.at)}">${hidden ? "show" : "hide"}</button>
+      <button class="linkbtn ver-del" data-ver="ask-delete" data-v="${esc(x.at)}" aria-label="Delete the version from ${esc(fmtAt(x.at))}">delete</button></span></li>`;
+}
+function dataScreen() {
+  const all = getSnaps().slice().reverse(), shown = all.filter(x => !x.hidden), hidden = all.filter(x => x.hidden);
+  const keep = S.settings.keepVersions || 6, limit = ui.verAll ? shown.length : 3, aside = setAsideList().reverse();
+  let h = `<h1>Versions and backup</h1>`;
+  h += `<div class="set-card"><h3 class="set-h first">Backup</h3>
+    <p class="muted small">A backup is a file you keep somewhere else, like your email or cloud drive. It's the only copy that survives if this browser's data is cleared. ${esc(backupLine())}.</p>
+    <div class="btns"><button class="btn" data-a="download">Download a backup</button><button class="btn quiet" data-a="copy">Copy as text</button><button class="btn quiet" data-a="restoreopen" aria-expanded="${!!ui.restore}">Restore from a backup</button></div>`;
+  if (ui.restore) h += `<div class="confirm"><label class="field"><span>Choose a backup file, or paste one</span>
+      <input type="file" id="restorefile" accept="application/json,.json" style="margin:6px 0;font-size:14px">
+      <textarea class="box" id="restoretext" spellcheck="false" placeholder="or paste the text here">${esc(ui.restoreText)}</textarea></label>
+      ${ui.errors ? `<p class="err">${esc(ui.errors)}</p>` : ""}
+      <p class="small">Restoring replaces everything on this device. A version of what's here now is kept first.</p>
+      <div class="btns"><button class="btn" data-a="restoredo">Replace with backup</button><button class="btn quiet" data-a="restorecancel">Cancel</button></div></div>`;
+  h += `</div>`;
+  h += `<div class="set-card"><h3 class="set-h first">Versions on this device</h3>
+    <p class="muted small">A copy is kept the first time you open the journal each day, and before anything is erased, reset, restored or deleted. Older ones are removed automatically.</p>
+    <div class="field"><span>Keep</span><div class="seg" role="group" aria-label="How many versions to keep">${[3, 6, 10].map(n => `<button data-ver="keep" data-v="${n}" aria-pressed="${keep === n}">${n} versions</button>`).join("")}</div></div>`;
+  h += shown.length ? `<ul class="vers">${shown.slice(0, limit).map(x => versionRow(x, false)).join("")}</ul>` : `<p class="small faint">No versions showing.</p>`;
+  if (shown.length > 3) h += `<p><button class="linkbtn" data-ver="all">${ui.verAll ? "Show fewer" : `Show all ${shown.length}`}</button></p>`;
+  if (hidden.length) h += `<details class="ver-hidden" ${ui.verHiddenOpen ? "open" : ""}><summary data-ver="hidden-toggle">Hidden (${hidden.length})</summary><ul class="vers">${hidden.map(x => versionRow(x, true)).join("")}</ul></details>`;
+  if (all.length > 1) h += ui.verAsk && ui.verAsk.what === "prune" ? `<div class="confirm"><p>Delete every version except the newest? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="prune">Delete ${all.length - 1}</button><button class="btn quiet" data-ver="cancel">Keep them</button></div></div>`
+    : `<p><button class="btn quiet" data-ver="ask-prune">Delete all but the newest</button></p>`;
+  h += `</div>`;
+  if (aside.length) h += `<div class="set-card"><h3 class="set-h first">Couldn't be loaded</h3><p class="muted small">Saved data that failed to load, kept untouched in case it can be recovered.</p>
+    <ul class="vers">${aside.map(k => { let raw = ""; try { raw = localStorage.getItem(k) || ""; } catch (e) {}
+      const ask = ui.verAsk && ui.verAsk.at === k;
+      return `<li class="ver ${ask ? "is-asking" : ""}"><span class="ver-txt"><span>${esc(fmtAt(k.slice(ASIDE_PREFIX.length)))}</span><span class="small muted">${esc(summarise(raw))}</span></span>
+        ${ask ? `<div class="confirm"><p>Delete this set-aside copy? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="aside-delete" data-v="${esc(k)}">Delete</button><button class="btn quiet" data-ver="cancel">Keep it</button></div></div>`
+          : `<span class="ver-acts"><button class="linkbtn" data-a="asidedo" data-v="${esc(k)}">restore</button><button class="linkbtn ver-del" data-ver="ask-aside" data-v="${esc(k)}">delete</button></span>`}</li>`; }).join("")}</ul></div>`;
+  h += `<div class="set-card danger-zone"><h3 class="set-h first">Start again</h3>`;
+  h += ui.eraseAsk ? `<div class="confirm"><p>Erase everything on this device: rituals, ticks, tasks, pages, stickers and drawings? A version is kept first, so you can restore it from the list above.</p><div class="btns"><button class="btn danger" data-a="erasedo">Erase everything</button><button class="btn quiet" data-a="erasecancel">Keep it</button></div></div>`
+    : `<p class="muted small">Clears the journal on this device. Versions and backups are kept.</p><p><button class="btn quiet danger" data-a="eraseask">Erase everything</button></p>`;
+  return h + `</div>`;
+}
+
+/* ---------- version actions ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ver]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = b.dataset.v, what = b.dataset.ver, list = getSnaps(), x = list.find(s => s.at === v);
+  switch (what) {
+    case "ask-restore": ui.verAsk = { at: v, what: "restore" }; break;
+    case "ask-delete": ui.verAsk = { at: v, what: "delete" }; break;
+    case "ask-prune": ui.verAsk = { at: null, what: "prune" }; break;
+    case "ask-aside": ui.verAsk = { at: v, what: "aside" }; break;
+    case "cancel": ui.verAsk = null; break;
+    case "restore": { if (!x) break; const r = parseBackup(x.data); if (!r) { toast("That version couldn't be read"); break; }
+      snapshot("before restore"); S = normalise(r); readOnly = false; loadProblem = null; save(); ui.verAsk = null; toast("Version restored"); break; }
+    case "delete": putSnaps(list.filter(s => s.at !== v)); ui.verAsk = null; toast("Version deleted"); break;
+    case "hide": if (x) { x.hidden = true; putSnaps(list); toast("Hidden. Find it under Hidden."); } break;
+    case "unhide": if (x) { delete x.hidden; putSnaps(list); } break;
+    case "prune": putSnaps(list.slice(-1)); ui.verAsk = null; ui.verAll = false; toast("Older versions deleted"); break;
+    case "keep": { const n = +v; S.settings.keepVersions = n; save(); const l = getSnaps(); while (l.length > n) l.shift(); putSnaps(l); break; }
+    case "all": ui.verAll = !ui.verAll; break;
+    case "hidden-toggle": ui.verHiddenOpen = !ui.verHiddenOpen; break;
+    case "aside-delete": try { localStorage.removeItem(v); } catch (_) {} ui.verAsk = null; toast("Deleted"); break;
+  }
+  renderKeepScroll();
+}, true);
+document.addEventListener("click", e => {
+  const p = e.target.closest("[data-preset]"); if (!p) return;
+  e.stopPropagation();
+  const pr = PRESETS.find(x => x.id === p.dataset.preset);
+  S.settings.look = { ...look(), ...pr.look }; save(); renderKeepScroll(); toast(pr.name + " look applied");
+}, true);
