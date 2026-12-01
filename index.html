@@ -679,6 +679,26 @@ body{font-family:var(--font)}
 .tab-stk[aria-expanded="true"],.tab-draw[aria-pressed="true"]{background:var(--hi); border-radius:14px 12px 15px 11px; margin:6px 2px}
 .tab-stk[aria-expanded="true"]::after,.tab-draw[aria-pressed="true"]::after{display:none}
 @media (max-width:380px){.tab{font-size:12.5px}}
+
+/* ===== planning: periods, library panels, removed pages ===== */
+.pp{display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; margin:6px 0 4px}
+.pp-label{display:flex; flex-direction:column; min-width:150px; text-align:center; line-height:1.15}
+.pp-label .brush{font-size:19px}
+.pp-rel{font-size:12.5px; color:var(--pencil)}
+.pp-pick input{width:150px; font-size:15px; min-height:40px}
+.lib-card.is-open{border-color:var(--ink); background:var(--hi)}
+.lib-when{font-size:12px; color:var(--pencil); margin-top:auto}
+.lib-panel{grid-column:1 / -1; padding:12px 14px 14px; border:1.5px dashed var(--ink-soft); border-radius:12px 16px 11px 15px; background:color-mix(in srgb, var(--paper) 92%, var(--hi))}
+.lib-panel > .brush{font-size:20px; margin:0 0 4px}
+.removed{margin-top:14px}
+.removed summary{cursor:pointer; color:var(--pencil); min-height:40px; display:flex; align-items:center}
+.removed .jrow{grid-template-columns:40px 1fr auto}
+.removed .idx-ico svg{width:26px; height:26px}
+.ix.is-today .idx-row{background:linear-gradient(90deg, var(--hi), transparent 70%)}
+.arranging .ix{grid-template-columns:32px 1fr auto}
+.ix-move button[data-a="j-rm"]{color:var(--ink-soft)}
+.ix-confirm{grid-column:1 / -1}
+.ix.grp-front::before{background:var(--ink-faint)}
 </style>
 </head>
 <body>
