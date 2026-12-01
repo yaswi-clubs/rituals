@@ -1,0 +1,540 @@
+"use strict";
+/* =========================================================
+   Journal: pages built from templates, an Index, a library.
+   A page: {id, tpl, title, period, created, data:{blockKey: value}}
+   period: "" | "YYYY-MM-DD" (day) | "W:YYYY-MM-DD" (week, Monday) | "YYYY-MM" | "YYYY"
+   ========================================================= */
+
+const COLLECTIONS = ["Planning", "Trackers", "Reflection", "Lists"];
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const MOOD_SCALE = [
+  { v: 5, label: "bright", c: "#EDB24A" },
+  { v: 4, label: "good", c: "#A3BFA0" },
+  { v: 3, label: "okay", c: "#A9C8E8" },
+  { v: 2, label: "low", c: "#BBA8DE" },
+  { v: 1, label: "drained", c: "#8D97B5" },
+];
+const PROMPTS = [
+  "What gave you energy today, and what took it?",
+  "What would make tomorrow feel lighter?",
+  "Something small you noticed and liked.",
+  "What are you avoiding, and what's the smallest first step?",
+  "When did you feel most like yourself this week?",
+  "What would you tell a friend in your exact situation?",
+  "A conversation you keep replaying. What do you wish you'd said?",
+  "What are you looking forward to, however small?",
+  "What did you learn this month that you want to keep?",
+  "Which part of your routine is working? Which isn't?",
+  "What does a good enough day look like right now?",
+  "Who made your week better, and do they know?",
+  "What's one thing you can let go of this week?",
+  "Describe a place where you feel calm. What makes it calm?",
+  "What did you do today that past you would be proud of?",
+  "What's taking up space in your head that could go on paper instead?",
+];
+
+/* ---------- template library ---------- */
+const T = (id, group, name, desc, icon, period, blocks, carry = []) => ({ id, group, name, desc, icon, period, blocks, carry });
+const TEMPLATES = [
+  // Planning
+  T("rituals", "Planning", "Daily rituals", "Your morning and evening routine page. Opens Today.", "c-sun", "special", []),
+  T("daily-log", "Planning", "Daily log", "Rapid logging with bullets, plus notes.", "pencil", "day", [
+    { k: "log", type: "bullets", tape: "sage", label: "Log" },
+    { k: "notes", type: "area", label: "Notes", rows: 4 }]),
+  T("weekly", "Planning", "Weekly spread", "Seven days at a glance with a focus for the week.", "c-note", "week", [
+    { k: "focus", type: "text", label: "Focus this week", ph: "one thing that matters most" },
+    { k: "days", type: "week", tape: "marigold", label: "The week" },
+    { k: "notes", type: "area", label: "Notes", rows: 3 }]),
+  T("monthly-cal", "Planning", "Monthly calendar", "A month grid with a note for any day.", "c-house", "month", [
+    { k: "cal", type: "calendar", tape: "lilac", label: "Calendar" },
+    { k: "goals", type: "bullets", label: "Goals this month" }]),
+  T("cover", "Planning", "Monthly cover", "A title page for the month. Made for stickers.", "c-flower", "month", [
+    { k: "cover", type: "cover" }]),
+  T("future-log", "Planning", "Future log", "Six months ahead, for things that aren't this month.", "arrow", "month", [
+    { k: "months", type: "months", n: 6 }]),
+  // Trackers
+  T("habits", "Trackers", "Habit tracker", "A month of ticks for up to six habits.", "c-star", "month", [
+    { k: "grid", type: "tracker", mode: "month", seed: ["Water", "Move", "Read", "Outside", "No phone in bed"] }], ["grid"]),
+  T("mood-month", "Trackers", "Mood month", "Colour each day by how it felt.", "c-good", "month", [
+    { k: "px", type: "pixels", scope: "month" }]),
+  T("year-pixels", "Trackers", "Year in pixels", "One square per day for the whole year.", "c-rainbow", "year", [
+    { k: "px", type: "pixels", scope: "year" }]),
+  T("sleep", "Trackers", "Sleep log", "Bed and wake times, with the hours worked out.", "c-moon", "month", [
+    { k: "sleep", type: "perday", mode: "sleep" }]),
+  T("water-steps", "Trackers", "Water and steps", "Glasses of water and a step count, day by day.", "c-tea", "month", [
+    { k: "water", type: "perday", mode: "glasses", label: "Water (glasses)" },
+    { k: "steps", type: "perday", mode: "number", label: "Steps" }]),
+  T("savings", "Trackers", "Savings jar", "A goal, deposits, and a jar that fills up.", "c-coffee", "", [
+    { k: "jar", type: "jar" }]),
+  T("cleaning", "Trackers", "Cleaning rota", "Chores across the week. Starts fresh each week.", "c-house", "week", [
+    { k: "rota", type: "tracker", mode: "week", seed: ["Kitchen surfaces", "Hoover", "Bathroom", "Bedding", "Bins out", "Laundry"] }], ["rota"]),
+  // Reflection
+  T("gratitude", "Reflection", "Gratitude log", "One thing you're grateful for, every day.", "c-heart", "month", [
+    { k: "g", type: "perday", mode: "line", ph: "grateful for…" }]),
+  T("one-line", "Reflection", "A line a day", "One sentence per day. Small, and it adds up.", "pencil", "month", [
+    { k: "l", type: "perday", mode: "line", ph: "today in one line" }]),
+  T("brain-dump", "Reflection", "Brain dump", "Empty your head onto the page, then sort it.", "c-cloud", "day", [
+    { k: "dump", type: "area", label: "Everything on my mind", rows: 8 },
+    { k: "next", type: "bullets", tape: "sage", label: "What I'll actually do" }]),
+  T("prompt", "Reflection", "Journal prompt", "A question to write to. Shuffle for another.", "c-polaroid", "day", [
+    { k: "p", type: "prompt" }]),
+  T("month-review", "Reflection", "Monthly review", "Wins, lessons, memories and next month's focus.", "laurel", "month", [
+    { k: "feel", type: "rating", label: "How did the month feel?" },
+    { k: "wins", type: "area", tape: "marigold", label: "Wins", rows: 3 },
+    { k: "lessons", type: "area", label: "Lessons", rows: 3 },
+    { k: "mem", type: "area", tape: "lilac", label: "Top memories", rows: 3 },
+    { k: "next", type: "text", label: "Next month's focus" }]),
+  T("self-care", "Reflection", "Self-care menu", "Things that help, sorted by how much time you have.", "candle", "", [
+    { k: "five", type: "checklist", tape: "sage", label: "Five minutes", seed: ["Step outside", "Stretch", "A glass of water", "Three slow breaths"] },
+    { k: "half", type: "checklist", tape: "marigold", label: "Half an hour", seed: ["A walk", "A bath", "Read something", "Call a friend"] },
+    { k: "long", type: "checklist", tape: "lilac", label: "A whole afternoon", seed: ["Somewhere green", "Cook something slow", "A long nap"] }]),
+  // Lists
+  T("books", "Lists", "Bookshelf", "Books to read and read, with a shelf that fills up.", "c-books", "", [
+    { k: "shelf", type: "shelf" }]),
+  T("watch", "Lists", "Watch list", "Films and series to watch, with ratings.", "c-star", "", [
+    { k: "t", type: "table", cols: [{ k: "title", label: "Title", type: "text" }, { k: "kind", label: "Type", type: "select", opts: ["film", "series", "doc"] }, { k: "stars", label: "Rating", type: "stars" }] }]),
+  T("meals", "Lists", "Meal plan", "The week's meals and the shopping list.", "c-strawberry", "week", [
+    { k: "plan", type: "meals" },
+    { k: "shop", type: "checklist", tape: "sage", label: "Shopping list", seed: [] }]),
+  T("goals", "Lists", "Goals", "Goals with a by-when and the first steps.", "c-sun", "year", [
+    { k: "t", type: "table", cols: [{ k: "goal", label: "Goal", type: "text" }, { k: "by", label: "By when", type: "text" }, { k: "done", label: "Done", type: "check" }] },
+    { k: "why", type: "area", label: "Why these matter", rows: 3 }]),
+  T("packing", "Lists", "Packing list", "A reusable list for trips.", "c-washi-check", "", [
+    { k: "clothes", type: "checklist", tape: "marigold", label: "Clothes", seed: ["Tops", "Trousers", "Jumper", "Pyjamas", "Shoes"] },
+    { k: "wash", type: "checklist", tape: "lilac", label: "Wash bag", seed: ["Toothbrush", "Toothpaste", "Skincare"] },
+    { k: "tech", type: "checklist", tape: "sage", label: "Tech and documents", seed: ["Chargers", "Passport", "Tickets", "Cards"] }]),
+  T("birthdays", "Lists", "Birthdays", "Every birthday, month by month.", "c-cake", "", [
+    { k: "m", type: "months", fixed: true }]),
+  T("wishlist", "Lists", "Wishlist", "Things you'd like, and whether you got them.", "c-heart", "", [
+    { k: "t", type: "table", cols: [{ k: "item", label: "Item", type: "text" }, { k: "price", label: "Price", type: "text" }, { k: "got", label: "Got it", type: "check" }] }]),
+  T("places", "Lists", "Places to go", "Places to visit, and why.", "mountain", "", [
+    { k: "t", type: "table", cols: [{ k: "place", label: "Place", type: "text" }, { k: "why", label: "Why", type: "text" }, { k: "been", label: "Been", type: "check" }] }]),
+];
+const TPL = Object.fromEntries(TEMPLATES.map(t => [t.id, t]));
+
+/* ---------- periods ---------- */
+function currentPeriod(kind, k = todayKey()) {
+  if (kind === "day") return k;
+  if (kind === "week") return "W:" + mondayOf(k);
+  if (kind === "month") return k.slice(0, 7);
+  if (kind === "year") return k.slice(0, 4);
+  return "";
+}
+function periodKind(p) { if (!p) return ""; if (p.startsWith("W:")) return "week"; if (p.length === 10) return "day"; if (p.length === 7) return "month"; return "year"; }
+function periodLabel(p) {
+  const kind = periodKind(p);
+  if (kind === "day") return parseKey(p).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" });
+  if (kind === "week") { const m = p.slice(2), s = addDays(m, 6); return `Week ${isoWeek(m)}, ${parseKey(m).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} to ${parseKey(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`; }
+  if (kind === "month") return MONTHS[+p.slice(5, 7) - 1] + " " + p.slice(0, 4);
+  if (kind === "year") return p;
+  return "";
+}
+function nextPeriod(p) {
+  const kind = periodKind(p);
+  if (kind === "day") return addDays(p, 1);
+  if (kind === "week") return "W:" + addDays(p.slice(2), 7);
+  if (kind === "month") { let y = +p.slice(0, 4), m = +p.slice(5, 7) + 1; if (m > 12) { m = 1; y++; } return y + "-" + pad(m); }
+  if (kind === "year") return String(+p + 1);
+  return "";
+}
+function shiftMonth(ym, n) { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + pad(m + 1); }
+const daysIn = ym => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+const dayKey = (ym, d) => ym + "-" + pad(d);
+const isoDowOf = (ym, d) => isoDow(dayKey(ym, d));
+
+/* ---------- page CRUD ---------- */
+function createPage(tplId, period) {
+  const t = TPL[tplId];
+  const p = { id: uid(), tpl: tplId, title: t.name, period: period ?? currentPeriod(t.period), created: new Date().toISOString(), data: {} };
+  S.pages.push(p); save(); return p;
+}
+function carryForward(p) {
+  const t = TPL[p.tpl], np = createPage(p.tpl, nextPeriod(p.period));
+  np.title = p.title;
+  for (const k of t.carry) {
+    const d = p.data[k]; if (!d) continue;
+    if (d.rows) np.data[k] = { rows: [...d.rows], marks: {} };
+    else if (Array.isArray(d)) np.data[k] = d.map(x => ({ ...x, done: false }));
+  }
+  save(); return np;
+}
+const pageById = id => S.pages.find(p => p.id === id);
+const D = (p, k, init) => (p.data[k] === undefined ? (p.data[k] = init) : p.data[k]);
+
+/* ---------- views ---------- */
+function renderJournal() {
+  if (ui.lib) return renderLibrary();
+  const pages = S.pages.slice();
+  let h = `<header class="jhead"><h1 class="brush">Index</h1><button class="btn" data-a="j-lib">+ New page</button></header>
+    <div class="squiggle" aria-hidden="true"></div>
+    <ul class="idx">
+      <li><a class="idx-row" href="#today" data-a="j-today"><span class="idx-ico">${STICKER_BY_ID["c-sun"].svg}</span><span class="idx-t">Daily rituals</span><span class="idx-p">today</span></a></li>
+    </ul>`;
+  if (!pages.length) h += `<p class="muted" style="margin-top:18px">Nothing here yet. Add a page from the library: a habit tracker, a monthly calendar, a list.</p>
+    <p><button class="btn" data-a="j-lib">Open the library</button></p>`;
+  for (const g of COLLECTIONS) {
+    const list = pages.filter(p => TPL[p.tpl] && TPL[p.tpl].group === g)
+      .sort((a, b) => (b.period || "").localeCompare(a.period || "") || b.created.localeCompare(a.created));
+    if (!list.length) continue;
+    h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><ul class="idx">`;
+    for (const p of list) {
+      const t = TPL[p.tpl];
+      h += `<li><a class="idx-row" href="#page/${p.id}"><span class="idx-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID["sparkles"]).svg}</span><span class="idx-t">${esc(p.title)}</span><span class="idx-p">${esc(periodLabel(p.period))}</span></a></li>`;
+    }
+    h += `</ul>`;
+  }
+  app.innerHTML = h;
+}
+const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt" }[g]);
+
+function renderLibrary() {
+  let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the index">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
+    <p class="muted">Pick a template. It becomes a page in your journal, dated for now; you can add stickers to any page.</p>`;
+  for (const g of COLLECTIONS) {
+    h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><div class="lib">`;
+    for (const t of TEMPLATES.filter(t => t.group === g)) {
+      h += `<button class="lib-card" data-a="j-new" data-v="${t.id}"><span class="lib-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID.sparkles).svg}</span>
+        <span class="lib-name">${esc(t.name)}</span><span class="lib-desc">${esc(t.desc)}</span></button>`;
+    }
+    h += `</div>`;
+  }
+  app.innerHTML = h;
+}
+
+function renderPage() {
+  const p = pageById(ui.pageId);
+  if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#journal">Back to the index</a></p>`; return; }
+  const t = TPL[p.tpl];
+  const per = periodLabel(p.period);
+  let h = `<header class="jhead"><a class="iconbtn" href="#journal" aria-label="Back to the index">&lsaquo;</a>
+      <span class="pmeta">${esc(per)}</span><button class="linkbtn" data-a="j-menu">page</button></header>
+    <label class="sr" for="ptitle">Page title</label>
+    <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">`;
+  if (ui.pmenu) {
+    h += `<div class="confirm">`;
+    if (p.period && t.period !== "") h += `<p><button class="btn" data-a="j-next">Start ${esc(periodLabel(nextPeriod(p.period)))}</button></p><p class="small muted">${t.carry.length ? "Carries over your rows and items, empty." : "A fresh page from the same template."}</p>`;
+    if (ui.pdel) h += `<p>Delete "${esc(p.title)}" and its stickers? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="j-deldo">Delete page</button><button class="btn quiet" data-a="j-delno">Keep it</button></div>`;
+    else h += `<div class="btns"><button class="btn quiet danger" data-a="j-del">Delete this page</button><button class="btn quiet" data-a="j-menu">Close</button></div>`;
+    h += `</div>`;
+  }
+  h += `<div class="squiggle" aria-hidden="true"></div>`;
+  for (const b of t.blocks) h += blockShell(p, b);
+  h += `<div class="savedmark" id="savedmark" aria-live="polite"></div>`;
+  app.innerHTML = h;
+}
+
+function blockShell(p, b) {
+  const head = b.label ? (b.tape ? `<div class="sechead"><h2 class="tape ${({ sage: "tasks", marigold: "morning", lilac: "evening" })[b.tape]}">${esc(b.label)}</h2></div>`
+                                  : `<h3 class="plabel">${esc(b.label)}</h3>`) : "";
+  return `<section class="blk blk-${b.type}">${head}${(BLOCKS[b.type] || (() => ""))(p, b)}</section>`;
+}
+
+/* ---------- blocks ---------- */
+const SIGS = ["open", "done", "moved", "dropped"];
+const fid = (p, b, ...rest) => `data-p="${p.id}" data-b="${b.k}"` + rest.map((v, i) => ` data-${["i", "f"][i]}="${esc(v)}"`).join("");
+const BLOCKS = {
+  text: (p, b) => `<input class="line" ${fid(p, b)} data-jt="text" value="${esc(D(p, b.k, ""))}" placeholder="${esc(b.ph || "")}" maxlength="200">`,
+  area: (p, b) => `<textarea class="line area" ${fid(p, b)} data-jt="text" rows="${b.rows || 3}" placeholder="${esc(b.ph || "")}">${esc(D(p, b.k, ""))}</textarea>`,
+
+  bullets: (p, b, key = b.k) => {
+    const items = D(p, key, []);
+    return `<ul class="rows">${items.map((it, i) => `<li class="jrow ${it.s}">
+        <button class="sig" data-a="j-sig" data-p="${p.id}" data-b="${key}" data-i="${i}" aria-label="${esc(it.t || "item")}: ${SIGNAME[it.s]}">${SIG[it.s]}</button>
+        <input class="line bare" data-p="${p.id}" data-b="${key}" data-i="${i}" data-jt="item" value="${esc(it.t)}" aria-label="Item text"></li>`).join("")}</ul>
+      <form class="jadd" data-a="j-add" data-p="${p.id}" data-b="${key}"><span class="plus" aria-hidden="true">•</span><input class="line" placeholder="add a line" maxlength="160" aria-label="Add a line"></form>`;
+  },
+
+  checklist: (p, b) => {
+    const items = D(p, b.k, (b.seed || []).map(t => ({ t, done: false })));
+    return `<ul class="rows">${items.map((it, i) => `<li class="jrow ${it.done ? "done" : ""}">
+        <button class="cbox" data-a="j-check" data-p="${p.id}" data-b="${b.k}" data-i="${i}" aria-pressed="${it.done}" aria-label="${esc(it.t)}">${wobblyBox(p.id + b.k + i, it.done ? "done" : "open")}</button>
+        <input class="line bare" data-p="${p.id}" data-b="${b.k}" data-i="${i}" data-jt="citem" value="${esc(it.t)}" aria-label="Item text"></li>`).join("")}</ul>
+      <form class="jadd" data-a="j-cadd" data-p="${p.id}" data-b="${b.k}"><span class="plus" aria-hidden="true">+</span><input class="line" placeholder="add an item" maxlength="120" aria-label="Add an item"></form>`;
+  },
+
+  table: (p, b) => {
+    const rows = D(p, b.k, []);
+    const cell = (c, r, i) => {
+      const v = r[c.k];
+      if (c.type === "check") return `<button class="cbox" data-a="j-tcheck" ${fid(p, b, i, c.k)} aria-pressed="${!!v}" aria-label="${c.label}">${wobblyBox(p.id + b.k + i + c.k, v ? "done" : "open")}</button>`;
+      if (c.type === "stars") return `<span class="stars">${[1, 2, 3, 4, 5].map(n => `<button data-a="j-tstar" ${fid(p, b, i, c.k)} data-n="${n}" aria-label="${n} of 5" aria-pressed="${v === n}" class="${v >= n ? "on" : ""}">${v >= n ? "★" : "☆"}</button>`).join("")}</span>`;
+      if (c.type === "select") return `<select class="line" data-jt="tcell" ${fid(p, b, i, c.k)} aria-label="${c.label}"><option value=""></option>${c.opts.map(o => `<option ${v === o ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+      return `<input class="line bare" data-jt="tcell" ${fid(p, b, i, c.k)} value="${esc(v || "")}" aria-label="${c.label}">`;
+    };
+    return `<table class="jtable"><thead><tr>${b.cols.map(c => `<th class="t-${c.type}">${esc(c.label)}</th>`).join("")}<th><span class="sr">Remove</span></th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr>${b.cols.map(c => `<td class="t-${c.type}">${cell(c, r, i)}</td>`).join("")}<td><button class="rm" data-a="j-trm" ${fid(p, b, i)} aria-label="Remove row">&times;</button></td></tr>`).join("")}</tbody></table>
+      <p><button class="linkbtn" data-a="j-tadd" ${fid(p, b)}>+ add a row</button></p>`;
+  },
+
+  tracker: (p, b) => {
+    const d = D(p, b.k, { rows: [...b.seed], marks: {} });
+    const per = p.period;
+    let cols, colLabel, rowsHtml = "";
+    if (b.mode === "week") {
+      const mon = per.slice(2);
+      cols = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
+      colLabel = c => DAYLETTER[isoDow(c)];
+      rowsHtml = d.rows.map((r, ri) => `<tr><th class="label" scope="row">${esc(r)}</th>${cols.map(c => {
+        const on = d.marks[ri + "|" + c];
+        return `<td><button class="cbox" data-a="j-mark" data-p="${p.id}" data-b="${b.k}" data-i="${ri}" data-j="${c}" aria-pressed="${!!on}" aria-label="${esc(r)} ${c}">${wobblyBox(p.id + ri + c, on ? "done" : "open")}</button></td>`;
+      }).join("")}</tr>`).join("");
+      return `<table class="grid jgrid"><thead><tr><th class="label"></th>${cols.map(c => `<th>${colLabel(c)}</th>`).join("")}</tr></thead><tbody>${rowsHtml}</tbody></table>${rowEditor(p, b, d)}`;
+    }
+    // month: days down the page, habits across (fits a phone)
+    const n = daysIn(per), today = todayKey();
+    const head = `<tr><th></th>${d.rows.map(r => `<th class="vlab"><span>${esc(r)}</span></th>`).join("")}</tr>`;
+    for (let day = 1; day <= n; day++) {
+      const dk = dayKey(per, day);
+      rowsHtml += `<tr class="${dk === today ? "is-today" : ""} ${isoDow(dk) >= 6 ? "wkend" : ""}"><th class="dlab">${day} <span class="faint">${DAYLETTER[isoDow(dk)]}</span></th>${d.rows.map((r, ri) => {
+        const on = d.marks[ri + "|" + dk];
+        return `<td><button class="cbox" data-a="j-mark" data-p="${p.id}" data-b="${b.k}" data-i="${ri}" data-j="${dk}" aria-pressed="${!!on}" aria-label="${esc(r)}, ${day}">${wobblyBox(p.id + ri + dk, on ? "done" : (dk > today ? "future" : "open"))}</button></td>`;
+      }).join("")}</tr>`;
+    }
+    return `<table class="grid jgrid vgrid"><thead>${head}</thead><tbody>${rowsHtml}</tbody></table>${rowEditor(p, b, d)}`;
+  },
+
+  pixels: (p, b) => {
+    const d = D(p, b.k, {});
+    const legend = `<div class="legend px-legend">${MOOD_SCALE.map(m => `<span><i style="background:${m.c}"></i>${m.label}</span>`).join("")}</div>`;
+    const sel = ui.pxSel && ui.pxSel.p === p.id ? ui.pxSel.d : null;
+    const picker = sel ? `<div class="px-pick"><span>${esc(parseKey(sel).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }))}</span>
+        ${MOOD_SCALE.map(m => `<button data-a="j-pxset" data-p="${p.id}" data-b="${b.k}" data-j="${sel}" data-n="${m.v}" aria-label="${m.label}" style="background:${m.c}" class="${d[sel] === m.v ? "on" : ""}"></button>`).join("")}
+        <button class="linkbtn" data-a="j-pxset" data-p="${p.id}" data-b="${b.k}" data-j="${sel}" data-n="0">clear</button></div>` : `<p class="small faint">Tap a day to colour it.</p>`;
+    const cellBtn = dk => { const v = d[dk], m = MOOD_SCALE.find(x => x.v === v);
+      return `<button class="px ${sel === dk ? "sel" : ""} ${dk === todayKey() ? "today" : ""}" data-a="j-px" data-p="${p.id}" data-j="${dk}" style="${m ? `background:${m.c}` : ""}" aria-label="${dk}${m ? ", " + m.label : ""}"></button>`; };
+    if (b.scope === "year") {
+      const y = p.period;
+      let h = `<div class="px-year"><span></span>${MONTHS.map(m => `<span class="px-mh">${m[0]}</span>`).join("")}`;
+      for (let day = 1; day <= 31; day++) {
+        h += `<span class="px-dh">${day}</span>`;
+        for (let m = 1; m <= 12; m++) { const ym = y + "-" + pad(m); h += day <= daysIn(ym) ? cellBtn(dayKey(ym, day)) : `<span></span>`; }
+      }
+      return h + `</div>${picker}${legend}`;
+    }
+    const ym = p.period, lead = isoDowOf(ym, 1) - 1;
+    let h = `<div class="px-month">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="px-mh">${x}</span>`).join("")}${"<span></span>".repeat(lead)}`;
+    for (let day = 1; day <= daysIn(ym); day++) h += `<div class="px-cell">${cellBtn(dayKey(ym, day))}<span class="px-n">${day}</span></div>`;
+    return h + `</div>${picker}${legend}`;
+  },
+
+  calendar: (p, b) => {
+    const d = D(p, b.k, {}), ym = p.period, lead = isoDowOf(ym, 1) - 1, today = todayKey();
+    const sel = ui.calSel && ui.calSel.p === p.id ? ui.calSel.d : null;
+    let h = `<div class="cal">${["M", "T", "W", "T", "F", "S", "S"].map(x => `<span class="cal-h">${x}</span>`).join("")}${"<span></span>".repeat(lead)}`;
+    for (let day = 1; day <= daysIn(ym); day++) {
+      const dk = dayKey(ym, day), note = d[dk] || "";
+      h += `<button class="cal-d ${dk === today ? "today" : ""} ${sel === dk ? "sel" : ""} ${isoDow(dk) >= 6 ? "wkend" : ""}" data-a="j-cal" data-p="${p.id}" data-j="${dk}" aria-label="${day}${note ? ": " + esc(note) : ""}">
+        <span class="cal-n">${dk === today ? MINIRING : ""}${day}</span><span class="cal-note">${esc(note)}</span></button>`;
+    }
+    h += `</div>`;
+    if (sel) h += `<label class="field"><span>${esc(parseKey(sel).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }))}</span>
+      <input class="line" id="calinput" data-p="${p.id}" data-b="${b.k}" data-j="${sel}" data-jt="cal" value="${esc(d[sel] || "")}" maxlength="80" placeholder="what's on"></label>`;
+    else h += `<p class="small faint">Tap a day to add a note.</p>`;
+    return h;
+  },
+
+  week: (p, b) => {
+    const mon = p.period.slice(2); let h = "";
+    for (let i = 0; i < 7; i++) {
+      const dk = addDays(mon, i);
+      h += `<div class="wday ${dk === todayKey() ? "is-today" : ""}"><h3 class="plabel">${esc(parseKey(dk).toLocaleDateString("en-GB", { weekday: "long", day: "numeric" }))}</h3>${BLOCKS.bullets(p, b, b.k + ":" + i)}</div>`;
+    }
+    return h;
+  },
+
+  months: (p, b) => {
+    let h = "";
+    const list = b.fixed ? MONTHS.map((m, i) => ["m" + (i + 1), m]) :
+      Array.from({ length: b.n }, (_, i) => { const ym = shiftMonth(p.period, i); return [ym, MONTHS[+ym.slice(5) - 1] + (ym.slice(0, 4) !== todayKey().slice(0, 4) ? " " + ym.slice(0, 4) : "")]; });
+    list.forEach(([k, name], i) => {
+      h += `<div class="sechead"><h2 class="tape ${["morning", "evening", "tasks"][i % 3]}">${esc(name)}</h2></div>${BLOCKS.bullets(p, b, b.k + ":" + k)}`;
+    });
+    return h;
+  },
+
+  perday: (p, b) => {
+    const d = D(p, b.k, {}), ym = p.period, n = daysIn(ym), today = todayKey();
+    let h = `<ol class="perday">`;
+    for (let day = 1; day <= n; day++) {
+      const dk = dayKey(ym, day), v = d[dk];
+      const lab = `<span class="pd-d ${dk === today ? "is-today" : ""}">${day}<span class="faint"> ${DAYLETTER[isoDow(dk)]}</span></span>`;
+      let field = "";
+      if (b.mode === "line") field = `<input class="line bare" data-jt="pd" ${fid(p, b)} data-j="${dk}" value="${esc(v || "")}" placeholder="${dk === today ? esc(b.ph || "") : ""}" maxlength="140" aria-label="${day}">`;
+      if (b.mode === "number") field = `<input class="line bare num" inputmode="numeric" data-jt="pd" ${fid(p, b)} data-j="${dk}" value="${esc(v || "")}" maxlength="7" aria-label="Steps on ${day}">`;
+      if (b.mode === "glasses") field = `<span class="glasses">${[1, 2, 3, 4, 5, 6, 7, 8].map(g => `<button class="gl ${(v || 0) >= g ? "on" : ""}" data-a="j-glass" ${fid(p, b)} data-j="${dk}" data-n="${g}" aria-label="${g} glasses on ${day}"><svg viewBox="0 0 20 24" aria-hidden="true"><path d="M3 3h14l-2 18H5z"/>${(v || 0) >= g ? `<path class="w" d="M4.3 9h11.4l-1.4 11H5.7z"/>` : ""}</svg></button>`).join("")}</span>`;
+      if (b.mode === "sleep") { const s = v || {}; const hrs = sleepHours(s.bed, s.wake);
+        field = `<span class="sleep"><input type="time" class="line bare" data-jt="sleep" ${fid(p, b)} data-j="${dk}" data-f="bed" value="${esc(s.bed || "")}" aria-label="Bed time ${day}">
+          <span class="faint">to</span><input type="time" class="line bare" data-jt="sleep" ${fid(p, b)} data-j="${dk}" data-f="wake" value="${esc(s.wake || "")}" aria-label="Wake time ${day}">
+          <span class="hrs">${hrs ? hrs.toFixed(1) + "h" : ""}</span><span class="bar" style="width:${hrs ? Math.min(100, hrs / 10 * 100) : 0}%"></span></span>`; }
+      h += `<li>${lab}${field}</li>`;
+    }
+    return h + `</ol>`;
+  },
+
+  prompt: (p, b) => {
+    const d = D(p, b.k, { p: Math.floor(Math.random() * PROMPTS.length), a: "" });
+    return `<div class="prompt"><p class="prompt-q brush">${esc(PROMPTS[d.p % PROMPTS.length])}</p>
+      <button class="linkbtn" data-a="j-shuffle" ${fid(p, b)}>another prompt</button></div>
+      <textarea class="line area" rows="8" data-jt="prompt" ${fid(p, b)} aria-label="Your answer">${esc(d.a)}</textarea>`;
+  },
+
+  rating: (p, b) => {
+    const v = D(p, b.k, 0);
+    return `<div class="energy">${[1, 2, 3, 4, 5].map(n => `<button class="e" data-a="j-rate" ${fid(p, b)} data-n="${n}" aria-pressed="${v === n}" aria-label="${n} of 5">${CIRCLE}${n}</button>`).join("")}<span class="small faint">&nbsp;1 rough, 5 great</span></div>`;
+  },
+
+  jar: (p, b) => {
+    const d = D(p, b.k, { goal: "", name: "", entries: [] });
+    const total = d.entries.reduce((s, e) => s + (parseFloat(e.amt) || 0), 0), goal = parseFloat(d.goal) || 0;
+    const pct = goal ? Math.min(1, total / goal) : 0;
+    const fillY = 88 - 62 * pct;
+    return `<div class="jar">
+      <svg viewBox="0 0 100 100" class="jar-svg" aria-hidden="true"><defs><clipPath id="jarclip-${p.id}"><path d="M28 28h44c4 0 6 3 6 7v46c0 5-3 8-8 8H30c-5 0-8-3-8-8V35c0-4 2-7 6-7z"/></clipPath></defs>
+        <rect x="0" y="${fillY}" width="100" height="100" fill="var(--sage)" clip-path="url(#jarclip-${p.id})" opacity=".85"/>
+        <path d="M28 28h44c4 0 6 3 6 7v46c0 5-3 8-8 8H30c-5 0-8-3-8-8V35c0-4 2-7 6-7z" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+        <path d="M30 18h40v10H30z" fill="var(--marigold)" stroke="var(--ink)" stroke-width="2.4"/></svg>
+      <div><p class="jar-num brush">£${total.toLocaleString("en-GB", { maximumFractionDigits: 2 })}${goal ? ` <span class="muted">of £${goal.toLocaleString("en-GB")}</span>` : ""}</p>
+        <p class="small muted">${goal ? Math.round(pct * 100) + "% of the way" : "Set a goal to see the jar fill."}</p></div></div>
+      <div class="two"><label class="field"><span>Saving for</span><input class="line" data-jt="jarf" ${fid(p, b)} data-f="name" value="${esc(d.name)}" maxlength="60"></label>
+      <label class="field"><span>Goal (£)</span><input class="line" inputmode="decimal" data-jt="jarf" ${fid(p, b)} data-f="goal" value="${esc(d.goal)}" maxlength="9"></label></div>
+      <h3 class="plabel">Deposits</h3><ul class="rows">${d.entries.map((e, i) => `<li class="jrow"><span class="sig">+</span><span>£${esc(e.amt)} <span class="muted small">${esc(e.note || "")} ${esc(e.date ? parseKey(e.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")}</span></span><button class="rm" data-a="j-jrm" ${fid(p, b, i)} aria-label="Remove deposit">&times;</button></li>`).join("")}</ul>
+      <form class="jadd jar-add" data-a="j-jadd" data-p="${p.id}" data-b="${b.k}"><input class="line" name="amt" inputmode="decimal" placeholder="amount" maxlength="9" aria-label="Amount"><input class="line" name="note" placeholder="note" maxlength="40" aria-label="Note"><button class="btn quiet" type="submit">Add</button></form>`;
+  },
+
+  cover: (p, b) => {
+    const d = D(p, b.k, { word: "", quote: "" });
+    const name = periodKind(p.period) === "month" ? MONTHS[+p.period.slice(5) - 1] : p.title;
+    return `<div class="cover"><p class="cover-m brush">${esc(name)}</p><p class="cover-y">${esc(p.period.slice(0, 4))}</p>
+      <label class="field"><span>Word for the month</span><input class="line cover-w" data-jt="coverf" ${fid(p, b)} data-f="word" value="${esc(d.word)}" maxlength="30"></label>
+      <label class="field"><span>A line to keep</span><textarea class="line area" rows="2" data-jt="coverf" ${fid(p, b)} data-f="quote">${esc(d.quote)}</textarea></label>
+      <p class="small faint">Add stickers with the sticker button.</p></div>`;
+  },
+
+  shelf: (p, b) => {
+    const rows = D(p, b.k, []);
+    const cols = ["#BBA8DE", "#A3BFA0", "#EDB24A", "#F2A7A0", "#A9C8E8"];
+    const read = rows.filter(r => r.status === "read");
+    const spines = `<div class="shelf">${read.length ? read.map((r, i) => `<span class="spine" style="background:${cols[i % cols.length]}; height:${70 + (r.title || "").length % 4 * 8}px" title="${esc(r.title)}"><span>${esc(r.title || "untitled")}</span></span>`).join("") : `<span class="small faint">Books you mark as read go on the shelf.</span>`}</div>`;
+    const tb = { k: b.k, cols: [{ k: "title", label: "Title", type: "text" }, { k: "author", label: "Author", type: "text" }, { k: "status", label: "Status", type: "select", opts: ["to read", "reading", "read"] }, { k: "stars", label: "Rating", type: "stars" }] };
+    return spines + BLOCKS.table(p, tb);
+  },
+
+  meals: (p, b) => {
+    const d = D(p, b.k, {}), mon = p.period.slice(2);
+    let h = `<table class="jtable meals"><thead><tr><th></th><th>Breakfast</th><th>Lunch</th><th>Dinner</th></tr></thead><tbody>`;
+    for (let i = 0; i < 7; i++) {
+      const dk = addDays(mon, i);
+      h += `<tr class="${dk === todayKey() ? "is-today" : ""}"><th>${DAYSHORT[isoDow(dk)]}</th>${["b", "l", "d"].map(m => `<td><input class="line bare" data-jt="meal" ${fid(p, b)} data-j="${dk}" data-f="${m}" value="${esc((d[dk] || {})[m] || "")}" aria-label="${DAYSHORT[isoDow(dk)]} ${m}"></td>`).join("")}</tr>`;
+    }
+    return h + `</tbody></table>`;
+  },
+};
+function rowEditor(p, b, d) {
+  const open = ui.rowEdit === p.id + b.k;
+  if (!open) return `<p><button class="linkbtn" data-a="j-rows" ${fid(p, b)}>edit rows</button></p>`;
+  return `<div class="confirm"><ul class="rows">${d.rows.map((r, i) => `<li class="jrow"><input class="line bare" data-jt="row" ${fid(p, b, i)} value="${esc(r)}" maxlength="24" aria-label="Row name"><button class="rm" data-a="j-rowrm" ${fid(p, b, i)} aria-label="Remove ${esc(r)}">&times;</button></li>`).join("")}</ul>
+    ${d.rows.length < (b.mode === "month" ? 6 : 10) ? `<form class="jadd" data-a="j-rowadd" data-p="${p.id}" data-b="${b.k}"><span class="plus">+</span><input class="line" placeholder="add a row" maxlength="24" aria-label="Add a row"></form>` : `<p class="small faint">That's the most that fits on a phone.</p>`}
+    <p><button class="linkbtn" data-a="j-rows" ${fid(p, b)}>done</button></p></div>`;
+}
+function sleepHours(bed, wake) {
+  if (!bed || !wake) return 0;
+  let m = mins(wake) - mins(bed); if (m <= 0) m += 1440; return m / 60;
+}
+
+/* ---------- events ---------- */
+function journalClick(a, el) {
+  const p = el.dataset.p ? pageById(el.dataset.p) : pageById(ui.pageId);
+  const k = el.dataset.b, i = +el.dataset.i, j = el.dataset.j, f = el.dataset.f, n = +el.dataset.n;
+  switch (a) {
+    case "j-lib": ui.lib = true; break;
+    case "j-libclose": ui.lib = false; break;
+    case "j-today": location.hash = "#today"; return true;
+    case "j-new": {
+      ui.lib = false;
+      if (el.dataset.v === "rituals") { location.hash = "#today"; return true; }
+      const np = createPage(el.dataset.v); location.hash = "#page/" + np.id; return true;
+    }
+    case "j-menu": ui.pmenu = !ui.pmenu; ui.pdel = false; break;
+    case "j-del": ui.pdel = true; break;
+    case "j-delno": ui.pdel = false; break;
+    case "j-deldo": { S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); location.hash = "#journal"; return true; }
+    case "j-next": { const np = carryForward(p); ui.pmenu = false; toast("Started " + periodLabel(np.period)); location.hash = "#page/" + np.id; return true; }
+    case "j-sig": { const it = p.data[k][i]; it.s = SIGS[(SIGS.indexOf(it.s) + 1) % SIGS.length]; save(); break; }
+    case "j-check": { const it = p.data[k][i]; it.done = !it.done; save(); break; }
+    case "j-tcheck": { const r = p.data[k][i]; r[f] = !r[f]; save(); break; }
+    case "j-tstar": { const r = p.data[k][i]; r[f] = r[f] === n ? 0 : n; save(); break; }
+    case "j-tadd": D(p, k, []).push({}); save(); break;
+    case "j-trm": p.data[k].splice(i, 1); save(); break;
+    case "j-mark": { const d = p.data[k], key = i + "|" + j; if (d.marks[key]) delete d.marks[key]; else d.marks[key] = 1; save(); break; }
+    case "j-rows": ui.rowEdit = ui.rowEdit === p.id + k ? null : p.id + k; break;
+    case "j-rowrm": { const d = p.data[k]; d.rows.splice(i, 1);
+      const marks = {}; for (const [key, v] of Object.entries(d.marks)) { const [ri, day] = key.split("|"); const r = +ri; if (r < i) marks[key] = v; else if (r > i) marks[(r - 1) + "|" + day] = v; } d.marks = marks; save(); break; }
+    case "j-px": ui.pxSel = (ui.pxSel && ui.pxSel.p === p.id && ui.pxSel.d === j) ? null : { p: p.id, d: j }; break;
+    case "j-pxset": { const d = p.data[k]; if (n) d[j] = n; else delete d[j]; ui.pxSel = null; save(); break; }
+    case "j-cal": ui.calSel = (ui.calSel && ui.calSel.p === p.id && ui.calSel.d === j) ? null : { p: p.id, d: j }; render(); { const c = document.getElementById("calinput"); if (c) c.focus(); } return true;
+    case "j-glass": { const d = p.data[k]; d[j] = d[j] === n ? n - 1 : n; save(); break; }
+    case "j-shuffle": { const d = p.data[k]; d.p = (d.p + 1 + Math.floor(Math.random() * (PROMPTS.length - 1))) % PROMPTS.length; save(); break; }
+    case "j-rate": { p.data[k] = p.data[k] === n ? 0 : n; save(); break; }
+    case "j-jrm": p.data[k].entries.splice(i, 1); save(); break;
+    default: return false;
+  }
+  render(); return true;
+}
+
+function journalSubmit(form) {
+  const a = form.dataset.a; if (!a || !a.startsWith("j-")) return false;
+  const p = pageById(form.dataset.p), k = form.dataset.b;
+  if (a === "j-jadd") {
+    const amt = form.elements.amt.value.trim().replace(/[£,]/g, ""); if (!amt || isNaN(parseFloat(amt))) { toast("Add an amount, like 25"); return true; }
+    p.data[k].entries.push({ amt, note: form.elements.note.value.trim(), date: todayKey() }); save(); render(); return true;
+  }
+  const inp = form.querySelector("input"), text = inp.value.trim(); if (!text) return true;
+  if (a === "j-add") D(p, k, []).push({ t: text, s: "open" });
+  if (a === "j-cadd") D(p, k, []).push({ t: text, done: false });
+  if (a === "j-rowadd") p.data[k].rows.push(text);
+  save(); render();
+  const again = app.querySelector(`form[data-a="${a}"][data-b="${k}"] input`); if (again) again.focus();
+  return true;
+}
+
+let jSaveTimer;
+function journalInput(el) {
+  const jt = el.dataset.jt; if (!jt && el.dataset.pf !== "title") return false;
+  const p = pageById(el.dataset.p || ui.pageId); if (!p) return false;
+  const k = el.dataset.b, i = +el.dataset.i, j = el.dataset.j, f = el.dataset.f, v = el.value;
+  if (el.dataset.pf === "title") p.title = v.trim() || TPL[p.tpl].name;
+  else if (jt === "text") p.data[k] = v;
+  else if (jt === "item" || jt === "citem") p.data[k][i].t = v;
+  else if (jt === "tcell") p.data[k][i][f] = v;
+  else if (jt === "row") p.data[k].rows[i] = v;
+  else if (jt === "cal") { const d = D(p, k, {}); if (v.trim()) d[j] = v; else delete d[j]; }
+  else if (jt === "pd") { const d = D(p, k, {}); if (v.trim()) d[j] = v; else delete d[j]; }
+  else if (jt === "sleep") { const d = D(p, k, {}); d[j] = { ...(d[j] || {}), [f]: v }; }
+  else if (jt === "meal") { const d = D(p, k, {}); d[j] = { ...(d[j] || {}), [f]: v }; }
+  else if (jt === "prompt") p.data[k].a = v;
+  else if (jt === "jarf" || jt === "coverf") p.data[k][f] = v;
+  clearTimeout(jSaveTimer);
+  jSaveTimer = setTimeout(() => { save(); const m = document.getElementById("savedmark"); if (m) m.textContent = storageOK ? "saved on this device" : ""; }, 350);
+  return true;
+}
+// Text edits that change the drawn page (sleep hours, jar totals, cleared items) re-render on blur.
+document.addEventListener("change", e => {
+  const el = e.target, jt = el.dataset && el.dataset.jt;
+  if (!jt) return;
+  if (jt === "sleep" || jt === "jarf" || jt === "cal" || (jt === "tcell" && el.tagName === "SELECT")) { save(); renderKeepFocus(); return; }
+  if ((jt === "item" || jt === "citem") && !el.value.trim()) { const p = pageById(el.dataset.p); p.data[el.dataset.b].splice(+el.dataset.i, 1); save(); renderKeepFocus(); }
+  if (jt === "row" && !el.value.trim()) { save(); }
+});
+
+// Redraw after a change without losing the field the person just moved to (keeps the iPad keyboard up).
+function renderKeepFocus() {
+  setTimeout(() => {
+    const a = document.activeElement, keys = ["p", "b", "i", "j", "f", "jt", "pf", "close"];
+    const sig = a && a !== document.body && app.contains(a) ? keys.map(k => a.dataset[k] || "") .join("|") + "|" + (a.name || "") + "|" + (a.id || "") : null;
+    const pos = sig && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
+    render();
+    if (!sig) return;
+    const match = [...app.querySelectorAll("input,textarea,select")].find(x => keys.map(k => x.dataset[k] || "").join("|") + "|" + (x.name || "") + "|" + (x.id || "") === sig);
+    if (match) { match.focus({ preventScroll: true }); if (pos) try { match.setSelectionRange(pos[0], pos[1]); } catch (_) {} }
+  }, 0);
+}

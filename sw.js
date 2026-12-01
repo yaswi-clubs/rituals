@@ -2,8 +2,8 @@
 // App files: network first, so every open shows the latest version when online.
 // If the network fails or takes longer than 3 seconds, the saved copy is used instead.
 // Fonts: cache first (they never change at a given URL).
-const VERSION = "rituals-v6";
-const SHELL = ["./", "index.html", "manifest.webmanifest", "icon.svg", "favicon-64.png", "apple-touch-icon.png",
+const VERSION = "rituals-v7";
+const SHELL = ["./", "index.html", "app.js", "journal.js", "stickers.js", "manifest.webmanifest", "icon.svg", "favicon-64.png", "apple-touch-icon.png",
   "icon-152.png", "icon-167.png", "icon-180.png", "icon-192.png", "icon-512.png"];
 const TIMEOUT_MS = 3000;
 

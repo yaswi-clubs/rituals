@@ -1,0 +1,579 @@
+"use strict";
+/* ---------- constants ---------- */
+const KEY = "rituals.v1";
+const ALL = [1,2,3,4,5,6,7];           // ISO weekdays, Mon=1
+const WEEKDAYS = [1,2,3,4,5];
+const DAYLETTER = ["","M","T","W","T","F","S","S"];
+const DAYSHORT = ["","Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+
+const DEFAULT_HABITS = [
+  // morning
+  {id:"wake",  section:"morning", label:"Wake",      time:"06:30", weekendTime:"07:30", days:ALL,
+   cue:"When the alarm goes", action:"get up, open the curtains and drink a glass of water", tiny:"sit up and put both feet on the floor"},
+  {id:"yoga",  section:"morning", label:"Yoga",      time:"06:45", weekendTime:"07:45", days:ALL,
+   cue:"After I get up, before anything else", action:"do 15 minutes of yoga", tiny:"do one slow sun salutation"},
+  {id:"sit",   section:"morning", label:"Meditate",  time:"07:00", weekendTime:"08:00", days:ALL,
+   cue:"After yoga, still on the mat", action:"sit up and meditate for 10 minutes", tiny:"take three slow breaths, sitting up"},
+  {id:"page",  section:"morning", label:"Journal or read", time:"07:10", weekendTime:"08:10", days:ALL,
+   cue:"After I meditate", action:"journal or read for 20 to 30 minutes", tiny:"write one line"},
+  {id:"readyh",section:"morning", label:"Ready (15)", time:"07:40", weekendTime:"", days:[3,4,5],
+   cue:"At 7:40", action:"get ready in 15 minutes", tiny:"get dressed, nothing more"},
+  {id:"bfast", section:"morning", label:"Breakfast", time:"08:00", weekendTime:"", days:[3,4,5],
+   cue:"At 8:00", action:"sit down to family breakfast", tiny:"sit at the table for five minutes"},
+  {id:"school",section:"morning", label:"School run", time:"08:30", weekendTime:"", days:[3,4,5],
+   cue:"At 8:30", action:"do the school run", tiny:"do the school run"},
+  {id:"readyo",section:"morning", label:"Ready (30)", time:"07:40", weekendTime:"", days:[1,2],
+   cue:"At 7:40 on office days", action:"get ready in 30 minutes", tiny:"get dressed, nothing more"},
+  // evening
+  {id:"stop",  section:"evening", label:"Hard stop", time:"17:30", weekendTime:"", days:WEEKDAYS,
+   cue:"At 5:30", action:"stop work and step outside", tiny:"close the laptop and stand at the door for a minute"},
+  {id:"dinner",section:"evening", label:"Dinner",    time:"18:30", weekendTime:"", days:ALL,
+   cue:"At 6:30", action:"eat dinner at the table", tiny:"sit at the table with phones away"},
+  {id:"couple",section:"evening", label:"Couple time", time:"19:00", weekendTime:"", days:[2],
+   cue:"On Tuesday at 7", action:"have couple time with no telly: the gym, a walk or dinner together", tiny:"have ten minutes of proper conversation, telly off"},
+  {id:"tidy",  section:"evening", label:"Tidy + check in", time:"21:00", weekendTime:"", days:ALL,
+   cue:"After the kids are in bed", action:"tidy up and check in with my partner", tiny:"clear one surface and ask how their day was"},
+  {id:"screens",section:"evening",label:"Screens off", time:"21:30", weekendTime:"", days:ALL,
+   cue:"At 9:30", action:"turn screens off and lay out tomorrow's mat and journal", tiny:"lay out the mat"},
+  {id:"soft",  section:"evening", label:"Soft light", time:"21:35", weekendTime:"", days:ALL,
+   cue:"After I lay out the mat", action:"colour or read in soft light", tiny:"read one page"},
+  {id:"bed",   section:"evening", label:"In bed",    time:"22:15", weekendTime:"", days:ALL,
+   cue:"At 10:15", action:"get into bed with the phone charging outside the room", tiny:"put the phone outside the room"}
+];
+
+/* ---------- date helpers (local time) ---------- */
+const pad = n => String(n).padStart(2,"0");
+const keyOf = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parseKey = k => { const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d,12); };
+const addDays = (k,n) => { const d=parseKey(k); d.setDate(d.getDate()+n); return keyOf(d); };
+const isoDow = k => { const g=parseKey(k).getDay(); return g===0?7:g; };
+const isWeekend = k => isoDow(k) >= 6;
+const todayKey = () => keyOf(new Date());
+const mondayOf = k => addDays(k, 1 - isoDow(k));
+const fmtTime = t => { if(!t) return ""; const [h,m]=t.split(":").map(Number); const h12 = h%12===0?12:h%12; return h12+":"+pad(m); };
+const mins = t => { const [h,m]=t.split(":").map(Number); return h*60+m; };
+const longDate = k => parseKey(k).toLocaleDateString("en-GB",{day:"numeric",month:"long"});
+const weekdayName = k => parseKey(k).toLocaleDateString("en-GB",{weekday:"long"});
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Math.random().toString(36).slice(2,9);
+
+/* ---------- state ---------- */
+function freshState(){
+  return { version:2, startDate: todayKey(), habits: DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})),
+           log:{}, tasks:[], pages:[], stickers:{}, settings:{theme:"auto"} };
+}
+let storageOK = true;
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return freshState();
+    const s = JSON.parse(raw);
+    if(!validState(s)) return freshState();
+    return normalise(s);
+  }catch(e){ storageOK = false; return freshState(); }
+}
+function validState(s){
+  return s && typeof s==="object" && Array.isArray(s.habits) && s.log && typeof s.log==="object" && Array.isArray(s.tasks);
+}
+function normalise(s){
+  s.version = 2; s.pages = Array.isArray(s.pages) ? s.pages : []; s.stickers = (s.stickers && typeof s.stickers==="object") ? s.stickers : {};
+  s.settings = s.settings || {theme:"auto"}; s.startDate = s.startDate || todayKey();
+  s.habits.forEach(h=>{ h.days = Array.isArray(h.days)?h.days.map(Number):[...ALL]; h.weekendTime = h.weekendTime||""; h.tiny = h.tiny||""; h.cue=h.cue||""; h.label=h.label||h.action||"Ritual"; });
+  return s;
+}
+let S = load();
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
+  catch(e){ storageOK = false; toast("Couldn't save on this device. Copy a backup from Edit."); }
+}
+const dayLog = k => (S.log[k] = S.log[k] || {done:{}, low:false, close:{good:["","",""], line:"", energy:0}});
+const peekLog = k => S.log[k];
+
+/* ---------- habit helpers ---------- */
+const appliesOn = (h,k) => h.days.includes(isoDow(k));
+const timeOn = (h,k) => (isWeekend(k) && h.weekendTime) ? h.weekendTime : h.time;
+function habitsFor(k, section){
+  return S.habits.filter(h=>h.section===section && appliesOn(h,k)).sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
+}
+const doneState = (k,id) => (peekLog(k) && peekLog(k).done[id]) || null;
+/* never miss twice: scheduled yesterday, not done yesterday, scheduled today */
+function missedYesterday(k){
+  const y = addDays(k,-1);
+  if(y < S.startDate) return [];
+  return S.habits.filter(h => appliesOn(h,y) && !doneState(y,h.id) && appliesOn(h,k));
+}
+
+/* ---------- ui state ---------- */
+const ui = { tab:"today", day: todayKey(), week: mondayOf(todayKey()), open:null, taskOpen:null,
+             edit:null, draft:null, confirm:null, restore:false, restoreText:"", resetAsk:false, eraseAsk:false, errors:null,
+             pageId:null, lib:false, pmenu:false, pdel:false, pxSel:null, calSel:null, rowEdit:null };
+let justTicked = null;
+const app = document.getElementById("app");
+
+/* ---------- theme ---------- */
+function applyTheme(){
+  const t = S.settings.theme;
+  const night = t==="night" || (t==="auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = night ? "night" : "day";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+/* ---------- svg bits ---------- */
+const BULLET_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dot" cx="12" cy="12" r="2.7"/><path class="x x1" pathLength="1" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x x2" pathLength="1" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
+const CELL_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="x" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
+const DOODLE = {
+  morning:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="6.2"/><path d="M17 4.5v3.8M17 25.7v3.8M4.5 17h3.8M25.7 17h3.8M8.2 8.2l2.6 2.6M23.2 23.2l2.6 2.6M8.2 25.8l2.6-2.6M23.2 10.8l2.6-2.6"/></svg>`,
+  evening:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M21.5 6.5c-6.8 1.2-10.6 8.4-7.6 14.6 2.3 4.7 7.8 6.8 12.6 5-3 3.2-8 4.3-12.3 2.4C8 26 5.4 18.8 8.2 12.9c2.4-5 8-7.6 13.3-6.4z"/><path d="M26 9.5v4M24 11.5h4"/><path d="M28.5 18.5v2.6M27.2 19.8h2.6"/></svg>`,
+  tasks:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 29C12 22 16 14 26 5"/><path d="M13.5 20.5c-3.8-.2-6.3-2.5-6.8-5.6 3.3-.2 6.2 1.6 6.8 5.6z"/><path d="M17.8 14c.3-3.8 2.8-6.2 5.9-6.6.1 3.3-1.8 6.1-5.9 6.6z"/><path d="M16.6 16.8c3.6-1.1 6.8.1 8.4 2.8-3 1.4-6.3.8-8.4-2.8z"/><path d="M11.4 24.2c-3.7.8-6.6-.6-7.8-3.4 3.2-1.1 6.3-.1 7.8 3.4z"/></svg>`,
+  close:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><path d="M12 6.5c.6 3.6 1.9 4.9 5.5 5.5-3.6.6-4.9 1.9-5.5 5.5-.6-3.6-1.9-4.9-5.5-5.5 3.6-.6 4.9-1.9 5.5-5.5z"/><path d="M24.5 16c.4 2.4 1.3 3.3 3.7 3.7-2.4.4-3.3 1.3-3.7 3.7-.4-2.4-1.3-3.3-3.7-3.7 2.4-.4 3.3-1.3 3.7-3.7z"/><path d="M13 24.5c.3 1.7.9 2.3 2.6 2.6-1.7.3-2.3.9-2.6 2.6-.3-1.7-.9-2.3-2.6-2.6 1.7-.3 2.3-.9 2.6-2.6z"/></svg>`
+};
+const BATTERY = `<svg class="battery" viewBox="0 0 58 30" aria-hidden="true"><path d="M4.5 5.2C17 4.4 33 4.6 47.2 5.1c.9 6.4.8 13.4.2 19.8-14 .7-29.4.6-42.8 0-.8-6.6-.9-13.2-.1-19.7z"/><path d="M49.5 11.2c1.8-.1 3.2 0 4 .2.3 2.6.2 5-.1 7.4-.9.2-2.3.2-3.9.1"/><rect class="bar b1" x="8" y="8.5" width="9" height="13" rx="1.5"/><rect class="bar" x="19.5" y="8.5" width="9" height="13" rx="1.5"/><rect class="bar" x="31" y="8.5" width="9" height="13" rx="1.5"/></svg>`;
+const RING = `<svg viewBox="0 0 76 76" aria-hidden="true"><path d="M44 6.5C61 9 71.5 23 69.5 40.5 67.4 58.6 52 70.4 35 69.2 17.5 68 5.6 53.4 6.6 36.4 7.6 19.6 21 7 39.5 6.2 45 6 49.5 7.2 52 8.4"/></svg>`;
+const MINIRING = `<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M17 3.4c7 .9 11 6.6 10 13.4-1 7-7.3 11.2-13.6 10.2C6.8 26 2.7 20.1 3.5 13.6 4.4 6.9 10.2 2.6 17.8 3.2c2 .2 3.5.8 4.5 1.4"/></svg>`;
+function seeded(str){ let h=2166136261; for(const c of str){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%1000)/1000; }; }
+function wobblyBox(key, kind){
+  const r=seeded(key), j=()=> (r()-.5)*1.6;
+  const pts=[[4+j(),4+j()],[20+j(),4+j()],[20+j(),20+j()],[4+j(),20+j()]];
+  const d=`M${pts[0]} L${pts[1]} L${pts[2]} L${pts[3]} Z`.replace(/,/g," ");
+  let inner="";
+  if(kind==="done") inner=`<path class="x" d="M6.5 6.8 C10 10.2 14 14 17.6 17.4"/><path class="x" d="M17.4 6.6 C14 10.3 10.3 14 6.7 17.6"/>`;
+  if(kind==="tiny") inner=`<path class="x" d="M9 9.2 C11 11.2 13 13.1 15 15"/><path class="x" d="M15 9 C13 11 11 13 9 15.1"/>`;
+  if(kind==="na") inner=`<path class="hatch" d="M6 11 L11 6 M6 16 L16 6 M6 20 L20 6 M11 20 L20 11 M16 20 L20 16"/>`;
+  return `<svg class="wb ${kind==="future"?"future":""}" viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="${d}"/>${inner}</svg>`;
+}
+const isoWeek = k => { const d=parseKey(k); const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const dn=t.getUTCDay()||7; t.setUTCDate(t.getUTCDate()+4-dn); const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t-y0)/864e5+1)/7); };
+const dayOfYear = k => { const d=parseKey(k); return Math.round((d - new Date(d.getFullYear(),0,1,12))/864e5)+1; };
+const CIRCLE = `<svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 4.5 C31 3.8 38.4 10.6 37.8 21.2 C37.2 31 29.6 37.9 20.2 37.4 C10.4 36.9 4.2 29.5 4.6 20.3 C5 11.6 11.5 5.6 22.6 5.2"/></svg>`;
+
+/* ---------- render: today ---------- */
+function renderToday(){
+  const k = ui.day, today = todayKey(), isToday = k===today, future = k>today;
+  const L = peekLog(k) || {done:{}, low:false, close:{good:["","",""],line:"",energy:0}};
+  const missed = (k<=today) ? missedYesterday(k).filter(h=>!doneState(k,h.id)) : [];
+  const dd = parseKey(k);
+  let h = `<header class="dayhead">
+    <div class="datebig"><h1><span class="daynum" aria-hidden="true">${RING}${dd.getDate()}</span>
+      <span class="dname" aria-hidden="true"><span class="wd">${esc(weekdayName(k))}</span><span class="mo">${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}${isToday?` <span class="todaytag">today</span>`:""}</span></span>
+      <span class="sr">${esc(weekdayName(k))} ${dd.getDate()} ${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}</span></h1></div>
+    <div class="daynav">
+      <button class="iconbtn" data-a="day" data-n="-1" aria-label="Previous day">&lsaquo;</button>
+      ${isToday?"":`<button class="linkbtn" data-a="today">today</button>`}
+      <button class="iconbtn" data-a="day" data-n="1" aria-label="Next day">&rsaquo;</button>
+    </div></header><div class="squiggle" aria-hidden="true"></div>`;
+  if(!storageOK) h += `<p class="err">This browser isn't letting the page save. Ticks will be lost when you close it.</p>`;
+
+  h += `<button class="switchrow" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""}>
+    ${BATTERY}
+    <span class="lbl">Low-battery day<small>${L.low?"Tiny versions showing. Each one counts in full.":"Swap in the tiny versions. They still count."}</small></span></button>`;
+
+  const tinyHint = L.low ? "" : ", and the tiny version is enough";
+  if(missed.length && missed.length<=3){
+    const names = missed.map(m=>m.label.toLowerCase());
+    const list = names.length===1?names[0]:names.slice(0,-1).join(", ")+" and "+names[names.length-1];
+    h += `<p class="nudge">${esc(cap(list))} slipped yesterday. One miss changes nothing; today is the one that counts${tinyHint}.</p>`;
+  } else if(missed.length){
+    h += `<p class="nudge">Yesterday got away from you. That happens, and one day changes nothing. Today is the one that counts${tinyHint}.</p>`;
+  }
+  const markRows = missed.length<=3;
+
+  h += section("morning","Morning", k, L, markRows?missed:[], future);
+  h += section("evening","Evening", k, L, markRows?missed:[], future);
+  h += tasksBlock(k, isToday);
+  h += closeBlock(k, L, future);
+  h += `<span class="pageno" aria-hidden="true">${dayOfYear(k)}</span>`;
+  app.innerHTML = h;
+  justTicked = null;
+}
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function section(sec, title, k, L, missed, future){
+  const list = habitsFor(k, sec);
+  const wk = isWeekend(k) && sec==="morning" ? `<span class="tape-sub">weekend times</span>` : "";
+  let h = `<div class="sechead"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2>${DOODLE[sec]}</div><ul class="rows">`;
+  if(!list.length) h += `<li class="empty">Nothing set for this day.</li>`;
+  for(const x of list){
+    const d = L.done[x.id] || null;
+    const showTiny = L.low && x.tiny;
+    const action = showTiny ? x.tiny : x.action;
+    const isMissed = missed.some(m=>m.id===x.id) && !d;
+    const draw = justTicked===x.id ? " draw" : "";
+    h += `<li class="row ${d?"done":""}">
+      <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
+      <button class="bullet${d==="tiny"?" tinydone":""}${draw}" aria-pressed="${d?"true":"false"}" data-a="tick" data-id="${x.id}" ${future?"disabled":""}
+        aria-label="${esc(x.label)}${d?(d==="tiny"?", done (tiny version)":", done"):", not done"}">${BULLET_SVG}</button>
+      <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}">
+        <span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(action)}.</span>
+        ${d==="tiny"?` <span class="tinytag">tiny version</span>`:""}
+        ${isMissed?`<span class="note"><span class="again">again today</span></span>`:""}
+      </button>
+      ${ui.open===x.id?rowMore(x,d,showTiny,future):""}
+    </li>`;
+  }
+  return h + `</ul>`;
+}
+function rowMore(x,d,showTiny,future){
+  const other = showTiny ? `Full version: I ${x.action}.` : (x.tiny?`Tiny version: I ${x.tiny}.`:"No tiny version set.");
+  let a = "";
+  if(!future){
+    if(!showTiny && x.tiny && d!=="tiny") a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="tiny">I did the tiny version</button>`;
+    if(showTiny && d!=="full") a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="full">I did the full version</button>`;
+    if(d) a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="">untick</button>`;
+  }
+  a += `<button class="linkbtn" data-a="editfrom" data-id="${x.id}">edit</button>`;
+  return `<div class="more muted">${esc(other)}<div class="actions">${a}</div></div>`;
+}
+
+/* tasks */
+const SIG = {open:"•", done:"×", moved:">", dropped:"–"};
+const SIGNAME = {open:"open", done:"done", moved:"moved to tomorrow", dropped:"let go"};
+function tasksBlock(k, isToday){
+  const list = S.tasks.filter(t=>t.date===k);
+  const earlier = isToday ? S.tasks.filter(t=>t.date<k && t.status==="open") : [];
+  let h = `<div class="sechead"><h2 class="tape tasks">Also today</h2>${DOODLE.tasks}</div><ul class="rows">`;
+  for(const t of list){
+    h += `<li class="row task ${t.status}">
+      <span class="time"></span>
+      <button class="sig" data-a="tasktoggle" data-id="${t.id}" aria-label="${esc(t.text)}: ${SIGNAME[t.status]}">${SIG[t.status]}</button>
+      <button class="intent" data-a="opentask" data-id="${t.id}" aria-expanded="${ui.taskOpen===t.id}"><span class="what">${esc(t.text)}</span>${t.from?` <span class="tinytag">moved from ${esc(DAYSHORT[isoDow(t.from)])}</span>`:""}</button>
+      ${ui.taskOpen===t.id?`<div class="more"><div class="actions">
+        ${t.status!=="done"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="done">× done</button>`:""}
+        ${t.status!=="moved"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="moved">&gt; tomorrow</button>`:""}
+        ${t.status!=="dropped"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="dropped">– let go</button>`:""}
+        ${t.status!=="open"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="open">• reopen</button>`:""}
+        <button class="linkbtn" data-a="taskdel" data-id="${t.id}">remove</button>
+      </div></div>`:""}
+    </li>`;
+  }
+  h += `</ul>`;
+  if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
+  h += `<form class="addline" data-a="addtask"><span class="plus" aria-hidden="true">•</span>
+    <label class="sr" for="newtask">Add a task</label><input id="newtask" class="line" autocomplete="off" enterkeyhint="done" placeholder="add a task" maxlength="140"></form>`;
+  h += `<p class="key"><span>• open</span><span>× done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
+  return h;
+}
+
+/* close the day */
+function closeBlock(k, L, future){
+  if(future) return "";
+  const c = L.close || {good:["","",""],line:"",energy:0};
+  let h = `<div class="sechead"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div><div class="closeday">
+    <p class="muted small">Three good things, and why each one went well.</p><ol>`;
+  for(let i=0;i<3;i++) h += `<li><label class="sr" for="g${i}">Good thing ${i+1}</label><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></li>`;
+  h += `</ol>
+    <label class="field"><span>One line about today</span><input class="line" data-close="line" value="${esc(c.line||"")}" maxlength="280" autocomplete="off"></label>
+    <div class="field"><span id="energylbl">Energy today</span><div class="energy" role="group" aria-labelledby="energylbl">`;
+  for(let n=1;n<=5;n++) h += `<button class="e" data-a="energy" data-n="${n}" aria-pressed="${c.energy===n}" aria-label="Energy ${n} of 5">${CIRCLE}${n}</button>`;
+  h += `<span class="small faint">&nbsp;1 flat, 5 bright</span></div></div><div class="savedmark" id="savedmark" aria-live="polite"></div></div>`;
+  return h;
+}
+
+/* ---------- render: week ---------- */
+function renderWeek(){
+  const mon = ui.week, today = todayKey();
+  const days = [0,1,2,3,4,5,6].map(i=>addDays(mon,i));
+  const sun = days[6];
+  const range = parseKey(mon).toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+parseKey(sun).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+  let h = `<header class="weekhead"><button class="iconbtn" data-a="week" data-n="-7" aria-label="Previous week">&lsaquo;</button>
+    <div style="text-align:center"><h1 style="font-size:30px">Week ${isoWeek(mon)}</h1><div class="weekno">${esc(range)}</div></div>
+    <button class="iconbtn" data-a="week" data-n="7" aria-label="Next week">&rsaquo;</button></header>`;
+  if(mondayOf(today)!==mon) h += `<p style="text-align:center;margin:0"><button class="linkbtn" data-a="thisweek">this week</button></p>`;
+  h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
+  for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
+    const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
+    if(!hs.length) continue;
+    h += `<tr class="sect"><td colspan="8">${title}</td></tr>`;
+    for(const x of hs){
+      h += `<tr><th class="label" scope="row" title="${esc(x.label)}">${esc(x.label)}</th>`;
+      for(const d of days){
+        const st = doneState(d,x.id);
+        let cell;
+        if(st) cell = `<span title="${st==="tiny"?"tiny version":"done"}">${wobblyBox(x.id+d, st==="tiny"?"tiny":"done")}<span class="sr">${st==="tiny"?"done, tiny":"done"}</span></span>`;
+        else if(!appliesOn(x,d)) cell = `${wobblyBox(x.id+d,"na")}<span class="sr">not scheduled</span>`;
+        else cell = `${wobblyBox(x.id+d, d>today?"future":"open")}<span class="sr">${d>today?"to come":"not ticked"}</span>`;
+        h += `<td>${cell}</td>`;
+      }
+      h += `</tr>`;
+    }
+  }
+  h += `<tr class="sect"><td colspan="8">Close the day</td></tr>`;
+  h += `<tr><th class="label" scope="row">Energy</th>${days.map(d=>{const e=(peekLog(d)&&peekLog(d).close&&peekLog(d).close.energy)||0;return `<td>${e?`<span class="edot" style="background:color-mix(in srgb, var(--marigold) ${12+e*15}%, transparent)">${e}</span>`:`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
+  h += `<tr><th class="label" scope="row">Low battery</th>${days.map(d=>`<td>${peekLog(d)&&peekLog(d).low?`<span class="num">lo</span>`:`<span class="na">·</span>`}</td>`).join("")}</tr>`;
+  h += `<tr><th class="label" scope="row">Good things</th>${days.map(d=>{const g=peekLog(d)&&peekLog(d).close?peekLog(d).close.good.filter(s=>s&&s.trim()).length:0;return `<td class="num">${g||`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
+  h += `</tbody></table>
+  <p class="legend">× done, small × tiny version (it counts), empty box still open, hatched not scheduled. Energy shades from pale to bright. No streaks, on purpose: see Why.</p>`;
+  app.innerHTML = h;
+}
+
+/* ---------- render: why ---------- */
+function renderWhy(){
+  app.innerHTML = `<div class="why">
+  <h1>Why it works like this</h1>
+  <p class="muted">Each feature maps to one piece of research. Plain-English summaries, not medical advice.</p>
+
+  <h2>Rituals are written as plans</h2>
+  <p>Every ritual reads "After or at [cue], I [action]". That if-then shape is an implementation intention: the cue does the remembering for you. A meta-analysis of 94 independent tests, with more than 8,000 participants, found a medium-to-large effect on reaching goals (d = 0.65).</p>
+  <p class="cite">Gollwitzer, P. M. &amp; Sheeran, P. (2006). Implementation intentions and goal achievement: A meta-analysis of effects and processes. Advances in Experimental Social Psychology, 38, 69–119.</p>
+
+  <h2>Tiny versions and low-battery days</h2>
+  <p>BJ Fogg's method anchors a new behaviour to something you already do ("After I…, I will…") and shrinks it until it's easy, like flossing one tooth or doing two push-ups. A low-battery day swaps in every tiny version, and a tiny version ticks the box in full. The aim is to keep the link between cue and action alive, not to hit a quota. Fogg pairs it with a small moment of celebration; here that's the × you draw.</p>
+  <p class="cite">Fogg, B. J. (2019). Tiny Habits: The Small Changes That Change Everything. Houghton Mifflin Harcourt.</p>
+
+  <h2>No streaks, and never miss twice</h2>
+  <p>A study followed 96 volunteers adding one daily behaviour for 84 days. The median time to reach a plateau of automaticity was 66 days, ranging from 18 to 254. Missing one opportunity did not materially affect the process. So there's no streak counter to break and nothing to feel bad about. The only rule is not to miss twice: if something slipped yesterday, today says so once, gently.</p>
+  <p class="cite">Lally, P., van Jaarsveld, C. H. M., Potts, H. W. W. &amp; Wardle, J. (2010). How are habits formed: Modelling habit formation in the real world. European Journal of Social Psychology, 40, 998–1009.</p>
+
+  <h2>Weekends close to weekdays</h2>
+  <p>"Social jetlag" is the gap between your body clock and your social schedule, seen in the shift in sleep timing between work days and free days. Researchers found it associated with poorer sleep quality and wellbeing. The defaults keep weekend mornings one hour later, and Edit flags a weekend time that drifts further than that. The one-hour line is a working rule of thumb, not a figure from this paper.</p>
+  <p class="cite">Wittmann, M., Dinich, J., Merrow, M. &amp; Roenneberg, T. (2006). Social jetlag: Misalignment of biological and social time. Chronobiology International, 23(1–2), 497–509.</p>
+
+  <h2>Three good things</h2>
+  <p>In a randomised, placebo-controlled study, people wrote down three things that went well each day, and why, for one week. They were happier and less depressed than at the start one month later, and still were at three and six months. Those who kept it up on their own did best. Close the day adds a one-line journal and a 1 to 5 energy rating, so the week view shows how you're actually running.</p>
+  <p class="cite">Seligman, M. E. P., Steen, T. A., Park, N. &amp; Peterson, C. (2005). Positive psychology progress: Empirical validation of interventions. American Psychologist, 60(5), 410–421.</p>
+
+  <h2>It's yours to change</h2>
+  <p>Self-determination theory holds that motivation lasts when it feels self-endorsed, and names three needs: autonomy, competence and relatedness. So everything is editable: each ritual, its time, its tiny version and the days it applies. The defaults are a starting point, not a prescription.</p>
+  <p class="cite">Ryan, R. M. &amp; Deci, E. L. (2000). Self-determination theory and the facilitation of intrinsic motivation, social development, and well-being. American Psychologist, 55(1), 68–78.</p>
+  </div>`;
+}
+
+/* ---------- render: edit ---------- */
+function renderEdit(){
+  let h = `<h1>Edit</h1><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
+  for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
+    h += `<div><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}</h2></div><ul class="hlist">`;
+    const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
+    for(const x of hs){
+      const open = ui.edit===x.id;
+      h += `<li class="hitem"><button class="hsum" data-a="editopen" data-id="${x.id}" aria-expanded="${open}">
+        <span class="t">${esc(fmtTime(x.time))}</span><span>${esc(x.label)}</span><span class="d">${esc(daysText(x.days))}</span></button>
+        ${open?editForm():""}</li>`;
+    }
+    if(ui.edit==="new:"+sec) h += `<li class="hitem">${editForm()}</li>`;
+    h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
+  }
+
+  h += `<div><h2 class="tape tasks">Paper</h2></div><div class="seg" role="group" aria-label="Theme">
+    ${[["auto","Match phone"],["day","Day"],["night","Night"]].map(([v,l])=>`<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme===v}">${l}</button>`).join("")}</div>`;
+
+  h += `<div><h2 class="tape tasks alt">Backup</h2></div>
+    <p class="small muted">Everything lives on this device only. Keep a copy somewhere safe now and then.</p>
+    <div class="btns"><button class="btn" data-a="copy">Copy backup</button><button class="btn quiet" data-a="download">Download .json</button><button class="btn quiet" data-a="restoreopen">Restore</button></div>`;
+  if(ui.restore){
+    h += `<div class="confirm"><label class="field"><span>Paste a backup, or choose a file</span>
+      <textarea class="box" id="restoretext" spellcheck="false">${esc(ui.restoreText)}</textarea></label>
+      <input type="file" id="restorefile" accept="application/json,.json" style="margin-top:8px;font-size:14px">
+      ${ui.errors?`<p class="err">${esc(ui.errors)}</p>`:""}
+      <p class="small">Restoring replaces everything on this device with the backup.</p>
+      <div class="btns"><button class="btn" data-a="restoredo">Replace with backup</button><button class="btn quiet" data-a="restorecancel">Cancel</button></div></div>`;
+  }
+
+  h += `<div><h2 class="tape tasks">Start again</h2></div>`;
+  if(ui.resetAsk) h += `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and journal stay.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`;
+  else h += `<div class="btns"><button class="btn quiet" data-a="resetask">Reset rituals to defaults</button></div>`;
+  if(ui.eraseAsk) h += `<div class="confirm"><p>Erase everything on this device: rituals, ticks, tasks and journal? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="erasedo">Erase everything</button><button class="btn quiet" data-a="erasecancel">Keep it</button></div></div>`;
+  else h += `<div class="btns"><button class="btn quiet danger" data-a="eraseask">Erase everything</button></div>`;
+  h += `<p class="small faint" style="margin-top:22px">Rituals v1. Works offline once loaded. No account, no tracking.</p>`;
+  app.innerHTML = h;
+}
+function daysText(d){
+  const s=[...d].sort((a,b)=>a-b).join(",");
+  if(s==="1,2,3,4,5,6,7") return "every day";
+  if(s==="1,2,3,4,5") return "weekdays";
+  if(s==="6,7") return "weekends";
+  return [...d].sort((a,b)=>a-b).map(n=>DAYSHORT[n]).join(" ");
+}
+function editForm(){
+  const d = ui.draft, isNew = String(ui.edit).startsWith("new:");
+  let gap = "";
+  if(d.weekendTime && d.time && (d.days.includes(6)||d.days.includes(7))){
+    const g = mins(d.weekendTime)-mins(d.time);
+    if(Math.abs(g)>60) gap = `<p class="warn">That's ${Math.floor(Math.abs(g)/60)}h ${pad(Math.abs(g)%60)}m ${g>0?"later":"earlier"} than weekdays. More than an hour of drift is social-jetlag territory (see Why).</p>`;
+  }
+  return `<form class="form" data-a="editsave">
+    <label class="field"><span>Short name (for the week grid)</span><input class="line" name="label" value="${esc(d.label)}" maxlength="24" required></label>
+    <label class="field"><span>Cue: after or at…</span><input class="line" name="cue" value="${esc(d.cue)}" maxlength="80" placeholder="After I put the kettle on"></label>
+    <label class="field"><span>Action: I…</span><input class="line" name="action" value="${esc(d.action)}" maxlength="140" placeholder="do 15 minutes of yoga"></label>
+    <label class="field"><span>Tiny version: I…</span><input class="line" name="tiny" value="${esc(d.tiny)}" maxlength="140" placeholder="do one sun salutation"></label>
+    <div class="two">
+      <label class="field"><span>Time</span><input class="line" type="time" name="time" value="${esc(d.time)}" required></label>
+      <label class="field"><span>Weekend time</span><input class="line" type="time" name="weekendTime" value="${esc(d.weekendTime)}"></label>
+    </div>
+    <p class="small faint" style="margin:4px 0 0">Leave weekend time empty to use the same time.</p>
+    ${gap}
+    <div class="field"><span>Part of the day</span><div class="seg" role="group">
+      <button type="button" data-a="dsec" data-v="morning" aria-pressed="${d.section==="morning"}">Morning</button>
+      <button type="button" data-a="dsec" data-v="evening" aria-pressed="${d.section==="evening"}">Evening</button></div></div>
+    <div class="field"><span>Days</span><div class="days" role="group" aria-label="Days">
+      ${ALL.map(n=>`<button type="button" data-a="dday" data-v="${n}" aria-pressed="${d.days.includes(n)}" aria-label="${DAYSHORT[n]}">${DAYLETTER[n]}</button>`).join("")}</div></div>
+    ${ui.errors?`<p class="err">${esc(ui.errors)}</p>`:""}
+    <div class="btns"><button class="btn" type="submit">Save</button><button class="btn quiet" type="button" data-a="editcancel">Cancel</button>
+      ${isNew?"":`<button class="btn quiet danger" type="button" data-a="delask">Delete</button>`}</div>
+    ${ui.confirm===ui.edit?`<div class="confirm"><p>Delete "${esc(d.label)}"? Past ticks stay in your log but won't show in the grid.</p>
+      <div class="btns"><button class="btn danger" type="button" data-a="deldo">Delete it</button><button class="btn quiet" type="button" data-a="delcancel">Keep it</button></div></div>`:""}
+  </form>`;
+}
+function readDraft(){
+  const f = app.querySelector("form.form"); if(!f) return;
+  for(const n of ["label","cue","action","tiny","time","weekendTime"]) if(f.elements[n]) ui.draft[n] = f.elements[n].value.trim();
+}
+
+/* ---------- render dispatch ---------- */
+function render(){
+  applyTheme();
+  const tabFor = ui.tab==="page" ? "journal" : ui.tab;
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tabFor?"page":"false"));
+  ({today:renderToday, week:renderWeek, why:renderWhy, edit:renderEdit, journal:renderJournal, page:renderPage})[ui.tab]();
+  mountStickers();
+}
+const TABS = ["today","week","journal","why","edit"];
+function go(tab, pageId){
+  if(ui.tab===tab && tab==="today"){ ui.day = todayKey(); }
+  if(tab==="journal") ui.lib = false;
+  ui.tab = tab; ui.open=null; ui.taskOpen=null; stk.sel=null; closeDrawer();
+  ui.pageId = pageId || null; ui.pmenu=false; ui.pdel=false; ui.pxSel=null; ui.calSel=null; ui.rowEdit=null;
+  const h = tab==="page" ? "#page/"+pageId : "#"+tab;
+  if(location.hash !== h) history.pushState(null,"",h);
+  render(); window.scrollTo(0,0);
+}
+function route(){
+  const h = location.hash.slice(1);
+  if(h.startsWith("page/")) return ["page", h.slice(5)];
+  return [TABS.includes(h) ? h : "today", null];
+}
+let toastTimer;
+function toast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg; t.hidden=false;
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true, 2600);
+}
+
+/* ---------- actions ---------- */
+function setTick(id, val){
+  const L = dayLog(ui.day);
+  if(val) L.done[id] = val; else delete L.done[id];
+  if(val) justTicked = id;
+  save();
+}
+function moveTask(t){
+  t.status = "moved";
+  const next = addDays(t.date,1);
+  if(!S.tasks.some(x=>x.origin===t.id)) S.tasks.push({id:uid(), text:t.text, date:next, status:"open", from:t.date, origin:t.id});
+}
+const backupJSON = () => JSON.stringify({app:"rituals", version:2, exported:new Date().toISOString(), data:S}, null, 2);
+
+document.addEventListener("click", e=>{
+  const tab = e.target.closest(".tab"); if(tab){ go(tab.dataset.tab); return; }
+  const b = e.target.closest("[data-a]"); if(!b || b.tagName==="FORM") return;
+  const a = b.dataset.a, id = b.dataset.id, v = b.dataset.v;
+  if(a.startsWith("j-")){ e.preventDefault(); journalClick(a, b); return; }
+  switch(a){
+    case "day": ui.day = addDays(ui.day, +b.dataset.n); ui.open=null; break;
+    case "today": ui.day = todayKey(); break;
+    case "low": { const L=dayLog(ui.day); L.low=!L.low; save(); break; }
+    case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
+    case "tickas": setTick(id, v||null); break;
+    case "openrow": ui.open = ui.open===id?null:id; break;
+    case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.tab="edit"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.replaceState(null,"","#edit"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
+    case "tasktoggle": { const t=S.tasks.find(x=>x.id===id); t.status = t.status==="open"?"done":"open"; save(); break; }
+    case "opentask": ui.taskOpen = ui.taskOpen===id?null:id; break;
+    case "taskset": { const t=S.tasks.find(x=>x.id===id); if(v==="moved") moveTask(t); else t.status=v; ui.taskOpen=null; save(); if(v==="moved") toast("Moved to tomorrow"); break; }
+    case "taskdel": S.tasks = S.tasks.filter(x=>x.id!==id); ui.taskOpen=null; save(); break;
+    case "migrate": { const k=ui.day; S.tasks.filter(t=>t.date<k && t.status==="open").forEach(t=>{ t.status="moved"; S.tasks.push({id:uid(), text:t.text, date:k, status:"open", from:t.date, origin:t.id}); }); save(); break; }
+    case "energy": { const L=dayLog(ui.day); const n=+b.dataset.n; L.close.energy = L.close.energy===n?0:n; save(); break; }
+    case "week": ui.week = addDays(ui.week, +b.dataset.n); break;
+    case "thisweek": ui.week = mondayOf(todayKey()); break;
+    case "editopen": { if(ui.edit===id){ ui.edit=null; break; } const x=S.habits.find(h=>h.id===id); ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; break; }
+    case "addhabit": ui.edit="new:"+v; ui.draft={id:uid(), section:v, label:"", cue:"", action:"", tiny:"", time:v==="morning"?"07:00":"20:00", weekendTime:"", days:[...ALL]}; ui.errors=null; ui.confirm=null; break;
+    case "dsec": readDraft(); ui.draft.section=v; break;
+    case "dday": { readDraft(); const n=+v; const ds=ui.draft.days; ui.draft.days = ds.includes(n)?ds.filter(x=>x!==n):[...ds,n]; break; }
+    case "editcancel": ui.edit=null; ui.draft=null; ui.errors=null; break;
+    case "delask": readDraft(); ui.confirm=ui.edit; break;
+    case "delcancel": ui.confirm=null; break;
+    case "deldo": { const label = ui.draft.label; S.habits = S.habits.filter(h=>h.id!==ui.edit); ui.edit=null; ui.confirm=null; save(); toast(`Deleted "${label}"`); break; }
+    case "theme": S.settings.theme=v; save(); break;
+    case "copy": copyText(backupJSON()); return;
+    case "download": { const blob=new Blob([backupJSON()],{type:"application/json"}); const u=URL.createObjectURL(blob); const l=document.createElement("a"); l.href=u; l.download="rituals-backup-"+todayKey()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); toast("Backup downloaded"); return; }
+    case "restoreopen": ui.restore=!ui.restore; ui.errors=null; break;
+    case "restorecancel": ui.restore=false; ui.restoreText=""; ui.errors=null; break;
+    case "restoredo": { const txt=(document.getElementById("restoretext")||{}).value||""; ui.restoreText=txt; const r=parseBackup(txt); if(!r){ ui.errors="That doesn't look like a Rituals backup. Nothing was changed."; break; } S=normalise(r); save(); ui.restore=false; ui.restoreText=""; ui.errors=null; toast("Backup restored"); break; }
+    case "resetask": ui.resetAsk=true; break;
+    case "resetcancel": ui.resetAsk=false; break;
+    case "resetdo": S.habits = DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})); ui.resetAsk=false; ui.edit=null; save(); toast("Rituals reset to defaults"); break;
+    case "eraseask": ui.eraseAsk=true; break;
+    case "erasecancel": ui.eraseAsk=false; break;
+    case "erasedo": S=freshState(); save(); ui.eraseAsk=false; ui.edit=null; toast("Everything erased"); break;
+    default: return;
+  }
+  render();
+});
+
+function parseBackup(txt){
+  try{ const o=JSON.parse(txt); const d = o && o.data ? o.data : o; return validState(d) ? d : null; }catch(e){ return null; }
+}
+function copyText(s){
+  const done = ()=>toast("Backup copied. Paste it somewhere safe.");
+  if(navigator.clipboard && window.isSecureContext){ navigator.clipboard.writeText(s).then(done, ()=>fallbackCopy(s,done)); }
+  else fallbackCopy(s,done);
+}
+function fallbackCopy(s,done){
+  const t=document.createElement("textarea"); t.value=s; t.setAttribute("readonly",""); t.style.position="fixed"; t.style.opacity="0";
+  document.body.appendChild(t); t.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch(e){} t.remove();
+  ok ? done() : toast("Couldn't copy. Use Download instead.");
+}
+
+document.addEventListener("submit", e=>{
+  const f = e.target; e.preventDefault();
+  if(journalSubmit(f)) return;
+  if(f.dataset.a==="addtask"){
+    const inp=f.querySelector("input"); const text=inp.value.trim(); if(!text) return;
+    S.tasks.push({id:uid(), text, date:ui.day, status:"open"}); save(); render();
+    const n=document.getElementById("newtask"); if(n) n.focus();
+  }
+  if(f.dataset.a==="editsave"){
+    readDraft(); const d=ui.draft;
+    if(!d.action){ ui.errors="Add the action, the 'I…' part."; render(); return; }
+    if(!d.time){ ui.errors="Add a time."; render(); return; }
+    if(!d.days.length){ ui.errors="Pick at least one day."; render(); return; }
+    if(!d.label) d.label = d.action.split(" ").slice(0,3).join(" ");
+    if(!d.cue) d.cue = "At "+fmtTime(d.time);
+    const clean = {id:d.id, section:d.section, label:d.label, cue:d.cue, action:d.action, tiny:d.tiny, time:d.time, weekendTime:d.weekendTime, days:[...d.days].sort((a,b)=>a-b)};
+    const i = S.habits.findIndex(h=>h.id===d.id);
+    if(i>=0) S.habits[i]=clean; else S.habits.push(clean);
+    save(); ui.edit=null; ui.draft=null; ui.errors=null; render(); toast("Saved");
+  }
+});
+
+let saveTimer;
+document.addEventListener("input", e=>{
+  const el=e.target;
+  if(journalInput(el)) return;
+  if(el.dataset.close){
+    const L=dayLog(ui.day);
+    if(el.dataset.close==="good") L.close.good[+el.dataset.i]=el.value; else L.close.line=el.value;
+    clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ save(); const m=document.getElementById("savedmark"); if(m) m.textContent = storageOK?"saved on this device":""; }, 400);
+  }
+  if(el.form && el.form.dataset.a==="editsave" && (el.name==="time"||el.name==="weekendTime")){
+    readDraft(); const pos = el.name; render(); const again = app.querySelector(`form.form [name="${pos}"]`); if(again) again.focus();
+  }
+});
+document.addEventListener("change", e=>{
+  if(e.target.id==="restorefile" && e.target.files[0]){
+    e.target.files[0].text().then(t=>{ ui.restoreText=t; const ta=document.getElementById("restoretext"); if(ta) ta.value=t; });
+  }
+});
+
+/* day rollover and hash routing */
+let lastToday = todayKey();
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState!=="visible") return;
+  const t=todayKey();
+  if(t!==lastToday){ if(ui.day===lastToday) ui.day=t; ui.week=mondayOf(t); lastToday=t; render(); }
+});
+window.addEventListener("hashchange", ()=>{ const [t,id]=route(); if(t!==ui.tab || id!==ui.pageId) go(t,id); });
+window.addEventListener("popstate", ()=>{ const [t,id]=route(); if(t!==ui.tab || id!==ui.pageId) go(t,id); });
+window.addEventListener("storage", e=>{ if(e.key===KEY){ S=load(); render(); } });
+
+{ const [t,id] = route(); ui.tab = t; ui.pageId = id; }
+render();
+
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
