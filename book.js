@@ -311,7 +311,8 @@ function bookBoot() {
   try { fresh = !sessionStorage.getItem("rituals.session"); sessionStorage.setItem("rituals.session", "1"); } catch (_) {}
   // A fresh launch opens on today; a reload in the same session keeps your place.
   if (fresh && /^#(day|week)\//.test(location.hash)) history.replaceState(null, "", "#today");
-  if (fresh && cover().openOnCover && !/^#(page|edit|library)/.test(location.hash)) history.replaceState(null, "", "#cover");
+  // "Open on the cover" applies to a normal launch, not to a link to a particular page
+  if (fresh && cover().openOnCover && (!location.hash || location.hash === "#today")) history.replaceState(null, "", "#cover");
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
   dailySnapshot();
   const r = routeFromHash();
