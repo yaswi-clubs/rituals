@@ -75,7 +75,7 @@ for (const set of Object.values(STICKER_SETS)) for (const [id, name, svg] of set
 const isWide = id => /washi/.test(id);
 
 /* ---------- placement engine ---------- */
-const stk = { key: null, sel: null, drawer: false, set: "ink" };
+const stk = { key: null, sel: null, drawer: false, style: "both" };
 
 function placed(key) { return (S.stickers[key] = S.stickers[key] || []); }
 
@@ -166,8 +166,10 @@ document.addEventListener("click", e => {
   if (e.target.closest("#stkfab")) { e.stopPropagation(); stk.drawer ? closeDrawer() : openDrawer(); return; }
   const pick = e.target.closest("[data-pick]");
   if (pick) { addSticker(pick.dataset.pick); return; }
-  const setb = e.target.closest("[data-set]");
-  if (setb) { stk.set = setb.dataset.set; renderDrawer(); return; }
+  const styb = e.target.closest("[data-style]");
+  if (styb) { stk.style = styb.dataset.style; renderDrawer(); return; }
+  const chip = e.target.closest("[data-theme]");
+  if (chip) { jumpTheme(chip.dataset.theme); return; }
   if (e.target.closest("[data-drawer-close]")) closeDrawer();
 }, true);
 
@@ -189,19 +191,56 @@ function addSticker(id) {
   const lr = layer.getBoundingClientRect();
   const y = Math.max(40, (window.innerHeight * 0.42 - lr.top) * (layer.offsetHeight / Math.max(1, lr.height)));
   const s = { id: uid(), s: id, x: 50 + (Math.random() * 16 - 8), y: Math.round(y), w: isWide(id) ? 150 : 84, r: Math.round(Math.random() * 16 - 8) };
-  placed(stk.key).push(s); stk.sel = s.id; save();
+  placed(stk.key).push(s); stk.sel = s.id;
+  const rec = (S.settings.recentStk || []).filter(x => x !== id); rec.unshift(id); S.settings.recentStk = rec.slice(0, 10);
+  save();
   closeDrawer(); refreshStickers();
   if (!S.settings.stkHint) { toast("Drag to place. Use the corner to resize or turn."); S.settings.stkHint = 1; save(); }
 }
 function openDrawer() { if (drw.on) setDrawing(false); stk.drawer = true; renderDrawer(); }
 function closeDrawer() { stk.drawer = false; const d = document.getElementById("stkdrawer"); if (d) d.hidden = true; const f = document.getElementById("stkfab"); if (f) f.setAttribute("aria-expanded", "false"); }
+function stickerGroups() {
+  const pool = (typeof STICKERS !== "undefined" ? STICKERS : Object.values(STICKER_BY_ID)).filter(x => stk.style === "both" || x.style === stk.style);
+  const groups = [];
+  const recent = (S.settings.recentStk || []).map(id => pool.find(x => x.id === id)).filter(Boolean);
+  if (recent.length) groups.push(["recent", "Recent", recent]);
+  for (const [k, name] of STICKER_THEMES) { const items = pool.filter(x => x.theme === k); if (items.length) groups.push([k, name, items]); }
+  return groups;
+}
+function jumpTheme(k) {
+  const d = document.getElementById("stkdrawer"), h = d.querySelector(`#stk-g-${k}`); if (!h) return;
+  const head = d.querySelector(".stk-drawer-head");
+  d.scrollTo({ top: h.offsetTop - head.offsetHeight - 4, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  markTheme(k);
+}
+function markTheme(k) {
+  const d = document.getElementById("stkdrawer");
+  d.querySelectorAll("[data-theme]").forEach(c => c.setAttribute("aria-current", c.dataset.theme === k ? "true" : "false"));
+  const c = d.querySelector(`[data-theme="${k}"]`); if (c && c.scrollIntoView) { const row = c.parentElement; row.scrollLeft = Math.max(0, c.offsetLeft - row.clientWidth / 2 + c.offsetWidth / 2); }
+}
 function renderDrawer() {
   const d = document.getElementById("stkdrawer");
-  const set = STICKER_SETS[stk.set];
+  const keep = d.hidden ? 0 : d.scrollTop;
+  const groups = stickerGroups();
+  const styles = [["both", "All"], ["ink", "Ink"], ["colour", "Colour"]];
   d.innerHTML = `<div class="stk-drawer-head">
-      <div class="seg" role="group" aria-label="Sticker set">${Object.entries(STICKER_SETS).map(([k, v]) => `<button data-set="${k}" aria-pressed="${stk.set === k}">${v.name}</button>`).join("")}</div>
+      <div class="stk-top"><div class="seg" role="group" aria-label="Sticker style">${styles.map(([k, v]) => `<button data-style="${k}" aria-pressed="${stk.style === k}">${v}</button>`).join("")}</div>
       <button class="linkbtn" data-drawer-close>close</button></div>
-    <div class="stk-grid">${set.items.map(([id, name, svg]) => `<button class="stk-pick ${isWide(id) ? "wide" : ""}" data-pick="${id}" aria-label="Add ${esc(name)} sticker" title="${esc(name)}">${svg}</button>`).join("")}</div>`;
+      <nav class="stk-chips" aria-label="Sticker themes">${groups.map(([k, name]) => `<button class="stk-chip" data-theme="${k}" aria-current="false">${esc(name)}</button>`).join("")}</nav></div>
+    ${groups.map(([k, name, items]) => `<section class="stk-group" aria-labelledby="stk-g-${k}"><h3 class="stk-gh" id="stk-g-${k}" data-g="${k}">${esc(name)} <span>${items.length}</span></h3>
+      <div class="stk-grid">${items.map(x => `<button class="stk-pick ${isWide(x.id) ? "wide" : ""}" data-pick="${x.id}" aria-label="Add ${esc(x.name)} sticker" title="${esc(x.name)}">${x.svg}</button>`).join("")}</div></section>`).join("")}`;
   d.hidden = false;
+  d.scrollTop = keep;
+  if (!d._spy) {
+    d._spy = true;
+    d.addEventListener("scroll", () => {
+      const head = d.querySelector(".stk-drawer-head"); if (!head) return;
+      const line = d.scrollTop + head.offsetHeight + 12; let cur = null;
+      d.querySelectorAll(".stk-gh").forEach(h => { if (h.offsetTop <= line) cur = h.dataset.g; });
+      if (!cur) { const f = d.querySelector(".stk-gh"); cur = f && f.dataset.g; }
+      if (cur && cur !== d._cur) { d._cur = cur; markTheme(cur); }
+    }, { passive: true });
+  }
+  d._cur = null; d.dispatchEvent(new Event("scroll"));
   document.getElementById("stkfab").setAttribute("aria-expanded", "true");
 }

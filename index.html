@@ -458,10 +458,19 @@ body.spread .stkfab{right:max(18px, calc(50% - 580px - 74px)); bottom:calc(var(-
 .stkfab svg{width:30px; height:30px}
 .stkfab svg *{fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .stkfab svg circle{fill:currentColor; stroke:none}
-.stk-drawer{position:fixed; left:50%; transform:translateX(-50%); width:min(480px,100%); bottom:calc(var(--tabbar) + env(safe-area-inset-bottom)); z-index:7; max-height:52vh; overflow:auto;
+.stk-drawer{position:fixed; left:50%; transform:translateX(-50%); width:min(480px,100%); bottom:calc(var(--tabbar) + env(safe-area-inset-bottom)); z-index:7; max-height:64vh; overflow:auto;
   background-color:var(--paper); background-image:var(--grain); border-top:1.5px solid var(--rule); border-radius:18px 18px 0 0; padding:10px 14px 18px; box-shadow:0 -14px 30px -18px rgba(20,28,60,.5)}
 .stk-drawer-head{display:flex; justify-content:space-between; align-items:center; position:sticky; top:-10px; background:var(--paper); padding:4px 0 8px; z-index:1}
 .stk-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:6px}
+.stk-drawer-head{flex-direction:column; align-items:stretch; gap:8px}
+.stk-top{display:flex; justify-content:space-between; align-items:center}
+.stk-chips{display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px; -webkit-overflow-scrolling:touch}
+.stk-chips::-webkit-scrollbar{display:none}
+.stk-chip{flex:none; border:1px solid var(--rule); background:transparent; color:var(--ink); border-radius:999px; padding:5px 11px; font:inherit; font-size:.82rem; white-space:nowrap}
+.stk-chip[aria-current="true"]{background:var(--ink); color:var(--paper); border-color:var(--ink)}
+.stk-group{margin-top:10px}
+.stk-gh{font-size:.9rem; font-weight:600; margin:4px 2px 6px; display:flex; gap:6px; align-items:baseline}
+.stk-gh span{font-size:.75rem; opacity:.55; font-weight:400}
 .stk-pick{aspect-ratio:1; border:1px dashed var(--rule); background:transparent; border-radius:12px; padding:8px; color:var(--ink); display:grid; place-items:center}
 .stk-pick.wide{grid-column:span 2; aspect-ratio:auto}
 .stk-pick svg{width:100%; height:auto; max-height:56px}
@@ -816,6 +825,7 @@ body.drawing .leaf-settings{display:none}
 
 <script src="perfect-freehand.js"></script>
 <script src="stickers.js"></script>
+<script src="sticker-library.js"></script>
 <script src="journal.js"></script>
 <script src="colouring.js"></script>
 <script src="draw.js"></script>
