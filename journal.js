@@ -271,29 +271,83 @@ function renderPage() {
   const p = pageById(ui.pageId);
   if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#index">Back to the index</a></p>`; return; }
   const t = TPL[p.tpl];
-  const per = periodLabel(p.period);
-  let h = `<header class="jhead"><a class="iconbtn" href="#index" aria-label="Back to the index">&lsaquo;</a>
-      <span class="pmeta">${esc(per)}</span><button class="linkbtn" data-a="j-menu">page</button></header>
+  let h = `<header class="jhead"><a class="iconbtn" href="#index" aria-label="Back to the index">&lsaquo;</a><span class="pmeta">${esc(periodLabel(p.period))}</span><span></span></header>
     <label class="sr" for="ptitle">Page title</label>
-    <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">`;
-  if (ui.pmenu) {
-    h += `<div class="confirm">`;
-    if (p.period && t.period !== "") {
-      const v = ui.ppPage && ui.ppPage.id === p.id ? ui.ppPage.v : p.period;
-      h += `<h3 class="plabel">Date</h3>${periodPicker("page", periodKind(p.period), v)}
-        ${v !== p.period ? `<div class="btns"><button class="btn" data-a="j-redate">Move to ${esc(periodLabel(v))}</button></div><p class="small muted">Ticks and notes stay with the dates they were written on.</p>` : ""}
-        <h3 class="plabel">Next</h3><p><button class="btn quiet" data-a="j-next">Start ${esc(periodLabel(nextPeriod(p.period)))}</button></p><p class="small muted">${t.carry.length ? "Carries over your rows and items, empty." : "A fresh page from the same template."}</p>`;
-    }
-    if (ui.pdel) h += `<p>Delete "${esc(p.title)}" and its stickers? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="j-deldo">Delete page</button><button class="btn quiet" data-a="j-delno">Keep it</button></div>`;
-    else h += `<div class="btns"><button class="btn quiet danger" data-a="j-del">Delete this page</button><button class="btn quiet" data-a="j-menu">Close</button></div>`;
-    h += `</div>`;
-  }
-  h += `<div class="squiggle" aria-hidden="true"></div>`;
+    <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">
+    <div class="squiggle" aria-hidden="true"></div>`;
   for (const b of t.blocks) h += blockShell(p, b);
   h += `<div class="savedmark" id="savedmark" aria-live="polite"></div>`;
   app.innerHTML = h;
 }
 
+/* ---------- page settings: one panel for every page ---------- */
+const COG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/><circle cx="12" cy="12" r="6.4"/></svg>`;
+function sheetItem() {
+  const key = itemKeyForRoute(ui.psheet);
+  return key && allItems().find(i => i.key === key);
+}
+function renderPageSheet() {
+  const el = document.getElementById("pagesheet"); if (!el) return;
+  if (!ui.psheet || ui.view !== "book") { el.hidden = true; el.innerHTML = ""; return; }
+  const it = sheetItem(); if (!it) { ui.psheet = null; el.hidden = true; return; }
+  const order = bookItems(), i = order.findIndex(x => x.key === it.key), l = locOf(it.pages[0].route);
+  const prev = order[i - 1], next = order[i + 1], total = BOOK.length - 2;
+  const p = it.kind === "page" ? pageById(it.id) : null, t = p && TPL[p.tpl];
+  const kindName = { page: "page", day: "ritual page", week: "week tracker", front: "page" }[it.kind];
+  let h = `<div class="ps-head"><div><p class="ps-kicker">Page settings</p><p class="ps-title brush">${esc(it.title)}</p></div>
+      <button class="iconbtn" data-ps="close" aria-label="Close page settings">&times;</button></div>`;
+  // position
+  h += `<section class="ps-sec"><h3 class="set-h first">Position</h3>
+    <p class="ps-pos"><span class="ps-num">Page ${l} of ${total}</span>
+      <span class="small muted">${prev ? `after ${esc(prev.title)}` : "at the start"}${next ? `, before ${esc(next.title)}` : ", at the end"}</span></p>
+    <div class="btns ps-steps"><button class="btn quiet" data-ps="earlier" ${i > 0 ? "" : "disabled"}>&lsaquo; Earlier</button><button class="btn quiet" data-ps="later" ${i < order.length - 1 ? "" : "disabled"}>Later &rsaquo;</button>
+      ${ui.psUndo ? `<button class="linkbtn" data-ps="undo">undo</button>` : ""}</div>
+    <p><button class="linkbtn" data-ps="moveto" aria-expanded="${!!ui.psMove}">${ui.psMove ? "Hide the list" : "Move to a different spot&hellip;"}</button></p>`;
+  if (ui.psMove) {
+    h += `<div class="ps-move"><button class="ps-spot" data-ps="start" ${i === 0 ? "disabled" : ""}>At the start</button>
+      ${order.filter(x => x.key !== it.key).map(x => `<button class="ps-spot" data-ps="after" data-v="${esc(x.key)}" ${prev && prev.key === x.key ? "disabled" : ""}>
+        <span class="small muted">after</span> ${esc(x.title)}${x.kind === "day" ? "<span class='small muted'> rituals</span>" : ""}</button>`).join("")}
+      ${it.kind !== "front" ? `<button class="ps-spot" data-ps="bydate">Back to where its date falls</button>` : ""}</div>`;
+  }
+  h += `</section>`;
+  // date and next, for dated journal pages
+  if (p && p.period && t.period !== "") {
+    const v = ui.ppPage && ui.ppPage.id === p.id ? ui.ppPage.v : p.period;
+    h += `<section class="ps-sec"><h3 class="set-h first">Date</h3>${periodPicker("page", periodKind(p.period), v)}
+      ${v !== p.period ? `<div class="btns"><button class="btn" data-a="j-redate" data-p="${p.id}">Change to ${esc(periodLabel(v))}</button></div><p class="small muted">Ticks and notes stay with the dates they were written on.</p>` : ""}
+      <h3 class="set-h">Next</h3><p><button class="btn quiet" data-a="j-next" data-p="${p.id}">Start ${esc(periodLabel(nextPeriod(p.period)))}</button></p>
+      <p class="small muted">${t.carry.length ? "Carries over your rows and items, empty." : "A fresh page from the same template."}</p></section>`;
+  }
+  // remove or delete
+  h += `<section class="ps-sec">`;
+  if (it.key === "front:index") h += `<p class="small muted">The Index stays in the journal, because the Journal tab opens it. You can still move it.</p>`;
+  else if (p) h += ui.pdel ? `<div class="confirm"><p>Delete "${esc(p.title)}", its stickers and drawings? A version is kept first, so you can restore it from Settings.</p>
+      <div class="btns"><button class="btn danger" data-a="j-deldo" data-p="${p.id}">Delete page</button><button class="btn quiet" data-a="j-delno">Keep it</button></div></div>`
+    : `<button class="btn quiet danger" data-a="j-del">Delete this page</button>`;
+  else h += `<button class="btn quiet" data-ps="remove">Remove from the journal</button><p class="small muted">Its ${kindName === "ritual page" ? "ticks and notes" : "contents"} are kept. Put it back from the bottom of the Index.</p>`;
+  h += `</section>`;
+  el.innerHTML = h; el.hidden = false;
+}
+function closePageSheet() { ui.psheet = null; ui.psMove = false; ui.psUndo = null; ui.pdel = false; ui.ppPage = null; renderPageSheet(); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ps]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const it = sheetItem(); if (!it && b.dataset.ps !== "close") return;
+  const keys = () => bookItems().map(x => x.key), remember = () => { ui.psUndo = Array.isArray(S.order) ? [...S.order] : "date"; };
+  const moved = () => { save(); render(); const l = locOf(it.pages[0].route); toast(`Now page ${l}`); };
+  switch (b.dataset.ps) {
+    case "close": closePageSheet(); return;
+    case "earlier": { remember(); const k = keys(); moveItem(it.key, k.indexOf(it.key) - 1); moved(); break; }
+    case "later": { remember(); const k = keys(); moveItem(it.key, k.indexOf(it.key) + 1); moved(); break; }
+    case "start": remember(); moveItem(it.key, 0); ui.psMove = false; moved(); break;
+    case "after": { remember(); const k = keys().filter(x => x !== it.key); moveItem(it.key, k.indexOf(b.dataset.v) + 1); ui.psMove = false; moved(); break; }
+    case "bydate": { remember(); if (Array.isArray(S.order)) S.order = S.order.filter(x => x !== it.key); ui.psMove = false; moved(); break; }
+    case "undo": if (ui.psUndo === "date") delete S.order; else S.order = ui.psUndo; ui.psUndo = null; moved(); break;
+    case "moveto": ui.psMove = !ui.psMove; break;
+    case "remove": hideItem(it.key); closePageSheet(); render(); toast("Removed. Put it back from the bottom of the Index."); return;
+  }
+  renderPageSheet();
+}, true);
 function blockShell(p, b) {
   const head = b.label ? (b.tape ? `<div class="sechead"><h2 class="tape ${({ sage: "tasks", marigold: "morning", lilac: "evening" })[b.tape]}">${esc(b.label)}</h2></div>`
                                   : `<h3 class="plabel">${esc(b.label)}</h3>`) : "";
@@ -551,7 +605,7 @@ function journalClick(a, el) {
       placeInserted(bookItems().map(i => i.key).filter(k => !before.has(k)), "", "Ritual pages added");
       jumpTo("day/" + a, { instant: true }); return true;
     }
-    case "j-redate": { if (!ui.ppPage || ui.ppPage.id !== p.id) break; p.period = ui.ppPage.v; ui.ppPage = null; ui.pmenu = false; save(); toast("Moved to " + periodLabel(p.period)); jumpTo("page/" + p.id); return true; }
+    case "j-redate": { if (!ui.ppPage || ui.ppPage.id !== p.id) break; p.period = ui.ppPage.v; ui.ppPage = null; save(); toast("Date changed to " + periodLabel(p.period)); render(); renderPageSheet(); return true; }
     case "j-rm": {
       const key = el.dataset.v;
       if (key.startsWith("page:")) { ui.rmAsk = key; break; }
@@ -562,11 +616,18 @@ function journalClick(a, el) {
       S.pages = S.pages.filter(x => x.id !== id); delete S.stickers["page:" + id]; if (S.ink) delete S.ink["page:" + id];
       ui.rmAsk = null; save(); toast(`Deleted "${pg ? pg.title : "page"}"`); break; }
     case "j-unhide": unhideItem(el.dataset.v); toast("Back in the book"); break;
-    case "j-menu": ui.pmenu = !ui.pmenu; ui.pdel = false; ui.ppPage = null; break;
-    case "j-del": ui.pdel = true; break;
-    case "j-delno": ui.pdel = false; break;
-    case "j-deldo": { snapshot("before delete"); S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; if (S.ink) delete S.ink["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); jumpTo("index"); return true; }
-    case "j-next": { const np = carryForward(p); ui.pmenu = false; toast("Started " + periodLabel(np.period)); jumpTo("page/" + np.id); return true; }
+    case "j-psheet": {
+      const leaf = el.closest(".leaf"); if (!leaf) return true;
+      const route = leaf.dataset.route; if (ui.psheet === route) { closePageSheet(); return true; }
+      ui.psheet = route; ui.psMove = false; ui.psUndo = null; ui.pdel = false; ui.ppPage = null;
+      if (route.startsWith("page/")) ui.pageId = route.slice(5);
+      closeDrawer(); if (drw.on) setDrawing(false);
+      renderPageSheet(); return true;
+    }
+    case "j-del": ui.pdel = true; renderPageSheet(); return true;
+    case "j-delno": ui.pdel = false; renderPageSheet(); return true;
+    case "j-deldo": { snapshot("before delete"); S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; if (S.ink) delete S.ink["page:" + p.id]; save(); closePageSheet(); toast(`Deleted "${p.title}". A version was kept first.`); jumpTo("index"); return true; }
+    case "j-next": { const np = carryForward(p); closePageSheet(); toast("Started " + periodLabel(np.period)); jumpTo("page/" + np.id); return true; }
     case "j-sig": { const it = p.data[k][i]; it.s = SIGS[(SIGS.indexOf(it.s) + 1) % SIGS.length]; save(); break; }
     case "j-check": { const it = p.data[k][i]; it.done = !it.done; save(); break; }
     case "j-tcheck": { const r = p.data[k][i]; r[f] = !r[f]; save(); break; }
@@ -693,7 +754,7 @@ document.addEventListener("click", e => {
   const n = +b.dataset.n;
   if (b.dataset.pp === "lib") { const t = TPL[ui.libPick]; ui.ppLib = n === 0 ? currentPeriod(t.period) : stepPeriod(ui.ppLib, n); }
   if (b.dataset.pp === "page") { const p = pageById(ui.pageId); const cur = ui.ppPage && ui.ppPage.id === p.id ? ui.ppPage.v : p.period;
-    ui.ppPage = { id: p.id, v: n === 0 ? currentPeriod(periodKind(p.period)) : stepPeriod(cur, n) }; }
+    ui.ppPage = { id: p.id, v: n === 0 ? currentPeriod(periodKind(p.period)) : stepPeriod(cur, n) }; renderPageSheet(); return; }
   renderKeepScroll();
 }, true);
 document.addEventListener("change", e => {
@@ -701,7 +762,7 @@ document.addEventListener("change", e => {
   if (el.dataset.ppdate && el.value) {
     const v = currentPeriod(el.dataset.kind, el.value);
     if (el.dataset.ppdate === "lib") ui.ppLib = v;
-    if (el.dataset.ppdate === "page") ui.ppPage = { id: ui.pageId, v };
+    if (el.dataset.ppdate === "page") { ui.ppPage = { id: ui.pageId, v }; renderPageSheet(); return; }
     renderKeepScroll();
   }
   if (el.dataset.rit !== undefined && el.value) {
