@@ -320,7 +320,7 @@ function bookBoot() {
   // "Open on the cover" applies to a normal launch, not to a link to a particular page
   if (fresh && cover().openOnCover && (!location.hash || location.hash === "#today")) history.replaceState(null, "", "#cover");
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
-  dailySnapshot();
+  dailySnapshot(); purgeBin();
   const r = routeFromHash();
   BOOK = bookPages();
   ui.view = r.view; ui.setSec = r.sec || null;

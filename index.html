@@ -205,6 +205,9 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tab{flex:1; min-width:0; min-height:var(--tabbar); border:0; background:none; font-size:16px; padding:0 2px; color:var(--ink-soft); position:relative; font-variation-settings:"INFM" 60}
 .tab[aria-current="page"]{color:var(--ink); font-weight:600}
 .tab[aria-current="page"]::after{content:""; position:absolute; left:28%; right:28%; bottom:14px; height:6px; background:var(--hi); border-radius:3px 6px 2px 5px}
+.toast-act{margin-left:10px; background:transparent; border:0; border-bottom:1.5px solid currentColor; color:inherit; font:inherit; font-weight:700; padding:2px 0; cursor:pointer}
+.bin-row{flex-wrap:wrap}
+.bin-t{flex:1; display:flex; flex-direction:column; min-width:0}
 .toast{position:fixed; left:50%; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:8px 16px; border-radius:14px 10px 15px 11px; font-size:15px; z-index:9; max-width:90vw}
 
 /* ===== paper & ink layer ===== */
@@ -830,6 +833,7 @@ body.drawing .leaf-settings{display:none}
 <script src="colouring.js"></script>
 <script src="draw.js"></script>
 <script src="look.js"></script>
+<script src="bin.js"></script>
 <script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>

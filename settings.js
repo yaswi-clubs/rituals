@@ -9,7 +9,7 @@ const SET_SECTIONS = [
   { id: "appearance", title: "Appearance", icon: "c-rainbow", desc: "Colours, paper, ink and handwriting" },
   { id: "cover", title: "Cover and title page", icon: "book", desc: "The outside of the journal and its first page" },
   { id: "rituals", title: "Rituals", icon: "c-sun", desc: "Your morning and evening routine" },
-  { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, and backups to keep elsewhere" },
+  { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, backups to keep elsewhere, and recently deleted pages" },
 ];
 const PRESETS = [
   { id: "classic", name: "Classic", look: { palette: "classic", paper: "cool", pattern: "dots", ink: "navy", font: "shantell", size: "m" } },
@@ -172,6 +172,11 @@ function dataScreen() {
   if (all.length > 1) h += ui.verAsk && ui.verAsk.what === "prune" ? `<div class="confirm"><p>Delete every version except the newest? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="prune">Delete ${all.length - 1}</button><button class="btn quiet" data-ver="cancel">Keep them</button></div></div>`
     : `<p><button class="btn quiet" data-ver="ask-prune">Delete all but the newest</button></p>`;
   h += `</div>`;
+  const bin = purgeBin(), kb = Math.max(1, Math.round(binBytes() / 1024)), days = binDays();
+  h += `<div class="set-card" id="set-bin"><h3 class="set-h first">Recently deleted</h3>
+    <p class="muted small">Deleted pages wait here with their stickers and drawings, then clear themselves. They aren't copied into versions or backups, so they don't take extra room. ${bin.length ? `${bin.length} ${bin.length === 1 ? "page" : "pages"}, about ${kb} KB.` : "Empty."}</p>
+    <div class="field"><span>Keep deleted pages for</span><div class="seg" role="group" aria-label="How long to keep deleted pages">${[7, 30, 90].map(n => `<button data-bin="days" data-v="${n}" aria-pressed="${days === n}">${n} days</button>`).join("")}</div></div>
+    ${binList("settings")}</div>`;
   if (aside.length) h += `<div class="set-card"><h3 class="set-h first">Couldn't be loaded</h3><p class="muted small">Saved data that failed to load, kept untouched in case it can be recovered.</p>
     <ul class="vers">${aside.map(k => { let raw = ""; try { raw = localStorage.getItem(k) || ""; } catch (e) {}
       const ask = ui.verAsk && ui.verAsk.at === k;
