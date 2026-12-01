@@ -163,54 +163,98 @@ const D = (p, k, init) => (p.data[k] === undefined ? (p.data[k] = init) : p.data
 
 /* ---------- views ---------- */
 function renderJournal() {
-  const items = bookItems(), arranging = !!ui.arrange;
+  const items = bookItems(), arranging = !!ui.arrange, today = todayKey();
   const pno = r => { const l = locOf(r); return l > 0 ? l : ""; };
   const icon = id => (STICKER_BY_ID[id] || STICKER_BY_ID.sparkles).svg;
-  const row = (href, ico, t, p, cls = "") => `<li><a class="idx-row ${cls}" href="${href}"><span class="idx-ico">${ico}</span><span class="idx-t">${t}</span><span class="idx-p">${p}</span></a></li>`;
+  const iconFor = it => it.kind === "front" ? icon(it.icon) : it.kind === "week" ? icon("sun") : it.kind === "day" ? icon("c-sun") : icon((TPL[it.tpl] || {}).icon);
+  const groupFor = it => it.kind === "front" ? "front" : (it.kind === "week" || it.kind === "day") ? "rituals" : ((TPL[it.tpl] || {}).group || "").toLowerCase();
   let h = `<header class="jhead"><h1 class="brush">Index</h1>
       <span class="jhead-btns"><a class="linkbtn" href="#edit">settings</a><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
     <div class="squiggle" aria-hidden="true"></div>
-    <ul class="idx idx-front">
-      ${row("#cover", icon("book"), "Cover", "")}
-      ${row("#title", icon("pencil"), "Title page", "p. " + pno("title"))}
-      ${row("#why", icon("key"), "How this journal works", "p. " + pno("why"))}
-      ${row("#today", icon("c-sun"), "Today's rituals", "p. " + pno("day/" + todayKey()), "idx-today")}
-    </ul>
-    <div class="sechead"><h2 class="tape tasks">Contents</h2></div>`;
-  if (arranging) h += `<p class="small muted">Drag the handle, or use the arrows. The book, its page numbers and page turns follow this order.</p>`;
+    <ul class="idx idx-front"><li><a class="idx-row" href="#cover"><span class="idx-ico">${icon("book")}</span><span class="idx-t">Cover<span class="idx-sub">design it in settings</span></span><span class="idx-p"></span></a></li></ul>`;
+  if (arranging) h += `<p class="small muted">Drag the handle or use the arrows. Every page can move, including today's. The book, its page numbers and page turns follow this order.</p>`;
   h += `<ol class="idx idx-items ${arranging ? "arranging" : ""}">`;
-  items.forEach((it, i) => {
-    const first = it.pages[0].route, firstNo = pno(first), lastNo = pno(it.pages[it.pages.length - 1].route);
-    const pages = it.pages.length > 1 ? `pp. ${firstNo}–${lastNo}` : `p. ${firstNo}`;
-    const ico = it.kind === "week" ? icon("sun") : icon((TPL[it.tpl] || {}).icon);
-    const group = it.kind === "week" ? "Rituals" : (TPL[it.tpl] || {}).group;
-    const inner = `<span class="idx-ico">${ico}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">${pages}</span>`;
-    h += `<li class="ix grp-${(group || "").toLowerCase()}" data-key="${esc(it.key)}">${arranging
-      ? `<span class="ix-handle" data-drag="${esc(it.key)}" aria-hidden="true">⋮⋮</span><span class="idx-row is-static">${inner}</span>
-         <span class="ix-move"><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i - 1}" ${i ? "" : "disabled"} aria-label="Move ${esc(it.title)} up">&uarr;</button><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i + 1}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Move ${esc(it.title)} down">&darr;</button></span>`
-      : `<a class="idx-row" href="#${first}">${inner}</a>`}</li>`;
-  });
+  if (arranging) {
+    items.forEach((it, i) => {
+      const first = it.pages[0].route, isToday = it.key === "day:" + today;
+      const canRemove = it.key !== "front:index", del = it.kind === "page";
+      const inner = `<span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}${isToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span>`;
+      h += `<li class="ix grp-${groupFor(it)} ${isToday ? "is-today" : ""}" data-key="${esc(it.key)}"><span class="ix-handle" data-drag="${esc(it.key)}" aria-hidden="true">⋮⋮</span><span class="idx-row is-static">${inner}</span>
+        <span class="ix-move"><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i - 1}" ${i ? "" : "disabled"} aria-label="Move ${esc(it.title)} up">&uarr;</button><button data-a="j-mv" data-v="${esc(it.key)}" data-n="${i + 1}" ${i < items.length - 1 ? "" : "disabled"} aria-label="Move ${esc(it.title)} down">&darr;</button>
+        <button data-a="j-rm" data-v="${esc(it.key)}" ${canRemove ? "" : `disabled title="The Index stays in the book: the Journal tab opens it"`} aria-label="${del ? "Delete" : "Remove"} ${esc(it.title)}">&times;</button></span>
+        ${ui.rmAsk === it.key ? `<div class="confirm ix-confirm"><p>Delete "${esc(it.title)}", its stickers and drawings? This can't be undone unless you restore a snapshot.</p><div class="btns"><button class="btn danger" data-a="j-rmdo" data-v="${esc(it.key)}">Delete page</button><button class="btn quiet" data-a="j-rmno">Keep it</button></div></div>` : ""}</li>`;
+    });
+  } else {
+    // runs of ritual days read as one line
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === "day") {
+        let j2 = i; while (j2 + 1 < items.length && items[j2 + 1].kind === "day" && items[j2 + 1].date === addDays(items[j2].date, 1)) j2++;
+        const run = items.slice(i, j2 + 1), a = run[0], z = run[run.length - 1];
+        const hasToday = run.some(x => x.date === today);
+        const fmt = d => parseKey(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+        const target = hasToday ? "day/" + today : a.pages[0].route;
+        h += `<li class="ix grp-rituals"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>`;
+        i = j2; continue;
+      }
+      const first = it.pages[0].route;
+      h += `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>`;
+    }
+  }
   h += `</ol>`;
-  if (!S.pages.length) h += `<p class="muted" style="margin-top:14px">Add pages from the library: a habit tracker, a monthly calendar, a colouring page.</p>`;
+  const hidden = hiddenItems();
+  if (hidden.length) h += `<details class="removed" ${arranging ? "open" : ""}><summary>Removed from the book (${hidden.length})</summary><ul class="rows">${hidden.map(it =>
+      `<li class="jrow"><span class="idx-ico">${iconFor(it)}</span><span>${esc(it.title)} <span class="small muted">${esc(it.sub || "")}</span></span><button class="linkbtn" data-a="j-unhide" data-v="${esc(it.key)}">put back</button></li>`).join("")}</ul></details>`;
   h += `<div class="btns"><button class="btn" data-a="j-lib">+ New page</button>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
   app.innerHTML = h;
 }
 const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Colouring: "evening alt" }[g]);
 
+const PERIOD_WORD = { day: "day", week: "week", month: "month", year: "year" };
+function periodDate(p) { const k = periodKind(p); return k === "day" ? p : k === "week" ? p.slice(2) : k === "month" ? p + "-01" : k === "year" ? p + "-01-01" : todayKey(); }
+function stepPeriod(p, n) {
+  const k = periodKind(p);
+  if (k === "day") return addDays(p, n);
+  if (k === "week") return "W:" + addDays(p.slice(2), 7 * n);
+  if (k === "month") return shiftMonth(p, n);
+  if (k === "year") return String(+p + n);
+  return p;
+}
+function periodPicker(id, kind, value) {
+  const now = currentPeriod(kind), rel = value === now ? "this " + PERIOD_WORD[kind] : value < now ? "past" : "ahead";
+  return `<div class="pp" role="group" aria-label="Choose the ${PERIOD_WORD[kind]}">
+    <button class="iconbtn" data-pp="${id}" data-n="-1" aria-label="Earlier ${PERIOD_WORD[kind]}">&lsaquo;</button>
+    <span class="pp-label"><span class="brush">${esc(periodLabel(value))}</span><span class="pp-rel">${rel}</span></span>
+    <button class="iconbtn" data-pp="${id}" data-n="1" aria-label="Later ${PERIOD_WORD[kind]}">&rsaquo;</button>
+    <label class="pp-pick"><span class="sr">Pick a date</span><input type="date" class="line" data-ppdate="${id}" data-kind="${kind}" value="${periodDate(value)}"></label>
+    ${value !== now ? `<button class="linkbtn" data-pp="${id}" data-n="0">this ${PERIOD_WORD[kind]}</button>` : ""}
+  </div>`;
+}
 function renderLibrary() {
-  let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the index">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
-    <p class="muted">Pick a template. It becomes a page in your journal, dated for now; you can add stickers to any page.</p>`;
+  let h = `<header class="jhead"><button class="iconbtn" data-a="j-libclose" aria-label="Back to the journal">&lsaquo;</button><h1 class="brush">Library</h1><span></span></header>
+    <p class="muted">Pick a template. Dated pages ask which day, week, month or year they're for, so you can plan ahead or fill in the past.</p>`;
   for (const g of COLLECTIONS) {
     h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><div class="lib">`;
     for (const t of TEMPLATES.filter(t => t.group === g)) {
-      h += `<button class="lib-card" data-a="j-new" data-v="${t.id}"><span class="lib-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID.sparkles).svg}</span>
-        <span class="lib-name">${esc(t.name)}</span><span class="lib-desc">${esc(t.desc)}</span></button>`;
+      const open = ui.libPick === t.id;
+      h += `<button class="lib-card ${open ? "is-open" : ""}" data-a="j-new" data-v="${t.id}" aria-expanded="${open}"><span class="lib-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID.sparkles).svg}</span>
+        <span class="lib-name">${esc(t.name)}</span><span class="lib-desc">${esc(t.desc)}</span>${t.period && t.period !== "special" ? `<span class="lib-when">dated by ${PERIOD_WORD[t.period]}</span>` : ""}</button>`;
+      if (open) h += libPanel(t);
     }
     h += `</div>`;
   }
   app.innerHTML = h;
 }
-
+function libPanel(t) {
+  if (t.id === "rituals") {
+    const r = ui.ritRange || [mondayOf(todayKey()), addDays(mondayOf(todayKey()), 6)];
+    return `<div class="lib-panel"><p class="brush">Add ritual pages</p><p class="small muted">One page per day, plus a tracker for each week. Days already in the book are left as they are.</p>
+      <div class="two"><label class="field"><span>From</span><input type="date" class="line" data-rit="0" value="${r[0]}"></label><label class="field"><span>To</span><input type="date" class="line" data-rit="1" value="${r[1]}"></label></div>
+      <div class="btns"><button class="btn" data-a="j-ritadd">Add to the book</button><button class="btn quiet" data-a="j-libcancel">Cancel</button></div></div>`;
+  }
+  return `<div class="lib-panel"><p class="brush">${esc(t.name)} for</p>${periodPicker("lib", t.period, ui.ppLib)}
+    <div class="btns"><button class="btn" data-a="j-create" data-v="${t.id}">Add page</button><button class="btn quiet" data-a="j-libcancel">Cancel</button></div></div>`;
+}
 function renderPage() {
   const p = pageById(ui.pageId);
   if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#index">Back to the index</a></p>`; return; }
@@ -222,7 +266,12 @@ function renderPage() {
     <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">`;
   if (ui.pmenu) {
     h += `<div class="confirm">`;
-    if (p.period && t.period !== "") h += `<p><button class="btn" data-a="j-next">Start ${esc(periodLabel(nextPeriod(p.period)))}</button></p><p class="small muted">${t.carry.length ? "Carries over your rows and items, empty." : "A fresh page from the same template."}</p>`;
+    if (p.period && t.period !== "") {
+      const v = ui.ppPage && ui.ppPage.id === p.id ? ui.ppPage.v : p.period;
+      h += `<h3 class="plabel">Date</h3>${periodPicker("page", periodKind(p.period), v)}
+        ${v !== p.period ? `<div class="btns"><button class="btn" data-a="j-redate">Move to ${esc(periodLabel(v))}</button></div><p class="small muted">Ticks and notes stay with the dates they were written on.</p>` : ""}
+        <h3 class="plabel">Next</h3><p><button class="btn quiet" data-a="j-next">Start ${esc(periodLabel(nextPeriod(p.period)))}</button></p><p class="small muted">${t.carry.length ? "Carries over your rows and items, empty." : "A fresh page from the same template."}</p>`;
+    }
     if (ui.pdel) h += `<p>Delete "${esc(p.title)}" and its stickers? This can't be undone unless you have a backup.</p><div class="btns"><button class="btn danger" data-a="j-deldo">Delete page</button><button class="btn quiet" data-a="j-delno">Keep it</button></div>`;
     else h += `<div class="btns"><button class="btn quiet danger" data-a="j-del">Delete this page</button><button class="btn quiet" data-a="j-menu">Close</button></div>`;
     h += `</div>`;
@@ -460,13 +509,36 @@ function journalClick(a, el) {
     case "j-libclose": jumpTo(ui.libFrom || "index", { instant: true }); return true;
     case "j-today": jumpTo("day/" + todayKey()); return true;
     case "j-new": {
-      if (el.dataset.v === "rituals") { jumpTo("day/" + todayKey(), { instant: true }); return true; }
-      const np = createPage(el.dataset.v); jumpTo("page/" + np.id, { instant: true }); toast("Added to the book by its date"); return true;
+      const t = TPL[el.dataset.v];
+      if (ui.libPick === t.id) { ui.libPick = null; break; }
+      if (t.id === "rituals" || (t.period && t.period !== "")) { ui.libPick = t.id; ui.ppLib = currentPeriod(t.period); ui.ritRange = null; break; }
+      const np = createPage(t.id); ui.libPick = null; jumpTo("page/" + np.id, { instant: true }); toast("Added to the book"); return true;
     }
-    case "j-menu": ui.pmenu = !ui.pmenu; ui.pdel = false; break;
+    case "j-libcancel": ui.libPick = null; break;
+    case "j-create": { const np = createPage(el.dataset.v, ui.ppLib); ui.libPick = null; jumpTo("page/" + np.id, { instant: true }); toast("Added for " + periodLabel(np.period)); return true; }
+    case "j-ritadd": {
+      const r = ui.ritRange || [mondayOf(todayKey()), addDays(mondayOf(todayKey()), 6)];
+      let [a, z] = r; if (!a || !z) { toast("Pick both dates"); return true; } if (z < a) [a, z] = [z, a];
+      if ((parseKey(z) - parseKey(a)) / 864e5 > 120) { toast("That's more than four months. Pick a shorter range."); return true; }
+      S.planRanges = [...(S.planRanges || []), [a, z]];
+      S.hidden = (S.hidden || []).filter(k => !(k.startsWith("day:") && k.slice(4) >= a && k.slice(4) <= z));
+      save(); ui.libPick = null; jumpTo("day/" + a, { instant: true }); toast("Ritual pages added"); return true;
+    }
+    case "j-redate": { if (!ui.ppPage || ui.ppPage.id !== p.id) break; p.period = ui.ppPage.v; ui.ppPage = null; ui.pmenu = false; save(); toast("Moved to " + periodLabel(p.period)); jumpTo("page/" + p.id); return true; }
+    case "j-rm": {
+      const key = el.dataset.v;
+      if (key.startsWith("page:")) { ui.rmAsk = key; break; }
+      hideItem(key); toast("Removed from the book. Put it back from the bottom of the Index."); break;
+    }
+    case "j-rmno": ui.rmAsk = null; break;
+    case "j-rmdo": { const id = el.dataset.v.slice(5); const pg = pageById(id);
+      S.pages = S.pages.filter(x => x.id !== id); delete S.stickers["page:" + id]; if (S.ink) delete S.ink["page:" + id];
+      ui.rmAsk = null; save(); toast(`Deleted "${pg ? pg.title : "page"}"`); break; }
+    case "j-unhide": unhideItem(el.dataset.v); toast("Back in the book"); break;
+    case "j-menu": ui.pmenu = !ui.pmenu; ui.pdel = false; ui.ppPage = null; break;
     case "j-del": ui.pdel = true; break;
     case "j-delno": ui.pdel = false; break;
-    case "j-deldo": { S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); jumpTo("index"); return true; }
+    case "j-deldo": { snapshot("before delete"); S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; if (S.ink) delete S.ink["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); jumpTo("index"); return true; }
     case "j-next": { const np = carryForward(p); ui.pmenu = false; toast("Started " + periodLabel(np.period)); jumpTo("page/" + np.id); return true; }
     case "j-sig": { const it = p.data[k][i]; it.s = SIGS[(SIGS.indexOf(it.s) + 1) % SIGS.length]; save(); break; }
     case "j-check": { const it = p.data[k][i]; it.done = !it.done; save(); break; }
@@ -586,3 +658,27 @@ function endIxDrag() {
 }
 document.addEventListener("pointerup", endIxDrag);
 document.addEventListener("pointercancel", endIxDrag);
+
+/* ---------- period pickers ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-pp]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const n = +b.dataset.n;
+  if (b.dataset.pp === "lib") { const t = TPL[ui.libPick]; ui.ppLib = n === 0 ? currentPeriod(t.period) : stepPeriod(ui.ppLib, n); }
+  if (b.dataset.pp === "page") { const p = pageById(ui.pageId); const cur = ui.ppPage && ui.ppPage.id === p.id ? ui.ppPage.v : p.period;
+    ui.ppPage = { id: p.id, v: n === 0 ? currentPeriod(periodKind(p.period)) : stepPeriod(cur, n) }; }
+  renderKeepScroll();
+}, true);
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.ppdate && el.value) {
+    const v = currentPeriod(el.dataset.kind, el.value);
+    if (el.dataset.ppdate === "lib") ui.ppLib = v;
+    if (el.dataset.ppdate === "page") ui.ppPage = { id: ui.pageId, v };
+    renderKeepScroll();
+  }
+  if (el.dataset.rit !== undefined && el.value) {
+    const r = ui.ritRange ? [...ui.ritRange] : [mondayOf(todayKey()), addDays(mondayOf(todayKey()), 6)];
+    r[+el.dataset.rit] = el.value; ui.ritRange = r;
+  }
+}, true);

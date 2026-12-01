@@ -449,6 +449,8 @@ const TABS = ["today","week","journal","why","edit"];
 function go(tab){
   closeDrawer(); stk.sel=null;
   if(tab==="edit"){ ui.view="edit"; if(location.hash!=="#edit") history.pushState(null,"","#edit"); render(); window.scrollTo(0,0); return; }
+  if(tab==="today" && (S.hidden||[]).includes("day:"+todayKey())){ unhideItem("day:"+todayKey()); toast("Today's page is back in the book"); }
+  if(tab==="week" && (S.hidden||[]).includes("week:"+mondayOf(todayKey()))){ unhideItem("week:"+mondayOf(todayKey())); }
   const route = {today:"day/"+todayKey(), week:"week/"+mondayOf(todayKey()), journal:"index", why:"why"}[tab];
   jumpTo(route);
 }

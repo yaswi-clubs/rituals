@@ -29,47 +29,65 @@ function pageRank(p) {
   if (kind === "day") return 3;
   return 5;
 }
-// The book is front matter, then "items" in order, then a blank page.
-// An item is a journal page, or a ritual week (its tracker plus its days).
-// Items start in date order; moving one in the Index saves S.order.
-function bookItems() {
-  const today = todayKey();
-  let last = today;
+// The book is the cover, then "items" in order, then a blank end page.
+// Every item can move. Items: the title page, how it works, the Index,
+// each ritual week tracker, each ritual day, and each journal page.
+// Default order is by date; moving one saves S.order; removing a generated
+// page adds it to S.hidden (its data is kept and it can be put back).
+function ritualDays() {
+  const today = todayKey(); let last = today;
   for (const t of S.tasks) if (t.date > last) last = t.date;
   for (const k of Object.keys(S.log)) if (k > last) last = k;
   const first = S.startDate && S.startDate < today ? S.startDate : today;
-  const items = [];
-  for (let m = mondayOf(first); m <= last; m = addDays(m, 7)) {
-    const pages = [{ kind: "week", key: m, route: "week/" + m, title: "Week " + isoWeek(m) }];
-    for (let i = 0; i < 7; i++) { const d = addDays(m, i); if (d >= first && d <= last) pages.push({ kind: "day", key: d, route: "day/" + d, title: weekdayName(d) + " " + parseKey(d).getDate() }); }
-    items.push({ key: "week:" + m, kind: "week", date: m, rank: 2.5, pages, title: "Week " + isoWeek(m) + " rituals",
-      sub: parseKey(m).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " to " + parseKey(addDays(m, 6)).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) });
-  }
+  const set = new Set();
+  for (let d = first; d <= last; d = addDays(d, 1)) set.add(d);
+  for (const [a, z] of (S.planRanges || [])) for (let d = a; d <= z; d = addDays(d, 1)) set.add(d);
+  return [...set].sort();
+}
+const FRONT = [
+  { fk: "title", title: "Title page", icon: "pencil", rank: 0 },
+  { fk: "why", title: "How this journal works", icon: "key", rank: 1 },
+  { fk: "index", title: "Index", icon: "book", rank: 2 },
+];
+function allItems() {
+  const items = FRONT.map(f => ({ key: "front:" + f.fk, kind: "front", fk: f.fk, date: "0000", rank: f.rank, title: f.title, icon: f.icon,
+    pages: [{ kind: f.fk, route: f.fk, title: f.title }] }));
+  const days = ritualDays(), weeks = [...new Set(days.map(mondayOf))];
+  for (const m of weeks) items.push({ key: "week:" + m, kind: "week", date: m, rank: 2.5, title: "Week " + isoWeek(m) + " tracker",
+    sub: parseKey(m).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " to " + parseKey(addDays(m, 6)).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+    pages: [{ kind: "week", key: m, route: "week/" + m, title: "Week " + isoWeek(m) }] });
+  for (const d of days) items.push({ key: "day:" + d, kind: "day", date: d, rank: 4, title: parseKey(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" }), sub: "Rituals",
+    pages: [{ kind: "day", key: d, route: "day/" + d, title: weekdayName(d) + " " + parseKey(d).getDate() }] });
   for (const p of S.pages) if (TPL[p.tpl])
     items.push({ key: "page:" + p.id, kind: "page", id: p.id, date: pageDate(p), rank: pageRank(p), created: p.created, title: p.title, sub: periodLabel(p.period), tpl: p.tpl,
       pages: [{ kind: "page", id: p.id, route: "page/" + p.id, title: p.title }] });
   items.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank || (a.created || "").localeCompare(b.created || ""));
+  return items;
+}
+function bookItems() {
+  const hidden = new Set(S.hidden || []);
+  const items = allItems().filter(i => !hidden.has(i.key) || i.key === "front:index");
   if (!Array.isArray(S.order) || !S.order.length) return items;
   // Saved order first; anything new slots in by date, just before the first saved item that comes later.
   const byKey = Object.fromEntries(items.map(i => [i.key, i]));
   const out = S.order.filter(k => byKey[k]).map(k => byKey[k]);
   for (const it of items) {
     if (out.includes(it)) continue;
-    const at = out.findIndex(o => o.date > it.date);
+    const at = out.findIndex(o => o.date > it.date || (o.date === it.date && o.rank > it.rank));
     out.splice(at < 0 ? out.length : at, 0, it);
   }
   return out;
 }
+function hiddenItems() { const h = new Set(S.hidden || []); return allItems().filter(i => h.has(i.key) && i.key !== "front:index"); }
 function bookPages() {
   return [
     { kind: "cover", route: "cover", title: "Cover" },
-    { kind: "title", route: "title", title: "Title page" },
-    { kind: "why", route: "why", title: "How this journal works" },
-    { kind: "index", route: "index", title: "Index" },
     ...bookItems().flatMap(i => i.pages),
     { kind: "end", route: "end", title: "A blank page" },
   ];
 }
+function hideItem(key) { if (key === "front:index") return; S.hidden = [...new Set([...(S.hidden || []), key])]; save(); }
+function unhideItem(key) { S.hidden = (S.hidden || []).filter(k => k !== key); save(); }
 function moveItem(key, to) {
   const keys = bookItems().map(i => i.key), from = keys.indexOf(key); if (from < 0) return;
   to = Math.max(0, Math.min(keys.length - 1, to));
@@ -115,7 +133,11 @@ const RENDER = kind => ({
   day: renderToday, page: renderPage, end: renderEnd,
 })[kind];
 function renderBook() {
+  // keep your place by page, not by page number, when the book's contents change
+  const was = BOOK[ui.loc] && BOOK[ui.loc].route, wasActive = BOOK[ui.activeLoc] && BOOK[ui.activeLoc].route;
   BOOK = bookPages();
+  if (was) { const l = locOf(was); if (l >= 0) ui.loc = l; }
+  if (wasActive) { const l = locOf(wasActive); if (l >= 0) ui.activeLoc = l; }
   if (ui.loc >= BOOK.length) ui.loc = BOOK.length - 1;
   const book = bookEl(), spread = isSpread();
   const locs = visibleLocs(ui.loc);
