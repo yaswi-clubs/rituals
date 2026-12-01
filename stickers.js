@@ -77,27 +77,19 @@ const isWide = id => /washi/.test(id);
 /* ---------- placement engine ---------- */
 const stk = { key: null, sel: null, drawer: false, set: "ink" };
 
-function stickerKeyForView() {
-  if (ui.tab === "today") return "day:" + ui.day;
-  if (ui.tab === "week") return "week:" + ui.week;
-  if (ui.tab === "page" && ui.pageId) return "page:" + ui.pageId;
-  return null;
-}
 function placed(key) { return (S.stickers[key] = S.stickers[key] || []); }
 
-function mountStickers() {
-  const fab = document.getElementById("stkfab");
-  const key = stickerKeyForView();
-  stk.key = key;
-  fab.hidden = !key;
-  const old = app.querySelector(".stk-layer"); if (old) old.remove();
-  if (!key) { closeDrawer(); return; }
+function mountStickersIn(leaf, key) {
+  const body = leaf.querySelector(".leaf-body"); if (!body) return;
+  const old = body.querySelector(":scope > .stk-layer"); if (old) old.remove();
   const layer = document.createElement("div");
-  layer.className = "stk-layer";
-  layer.setAttribute("aria-hidden", "false");
-  const list = S.stickers[key] || [];
-  list.forEach((s, i) => layer.appendChild(stickerEl(s, i)));
-  app.appendChild(layer);
+  layer.className = "stk-layer"; layer.dataset.key = key;
+  (S.stickers[key] || []).forEach((s, i) => layer.appendChild(stickerEl(s, i)));
+  body.appendChild(layer);
+}
+function mountStickers() {}   // kept for older callers; the book mounts stickers per page
+function refreshStickers() {
+  document.querySelectorAll("#book .leaf[data-loc]").forEach(leaf => mountStickersIn(leaf, stickerKey(BOOK[+leaf.dataset.loc])));
 }
 function stickerEl(s, i) {
   const def = STICKER_BY_ID[s.s]; if (!def) return document.createComment("missing sticker");
@@ -113,7 +105,6 @@ function stickerEl(s, i) {
      <button class="stk-up" data-stk="front" aria-label="Bring to front">&uarr;</button>` : "");
   return el;
 }
-function refreshStickers() { mountStickers(); }
 
 let gesture = null;
 document.addEventListener("pointerdown", e => {
@@ -122,14 +113,14 @@ document.addEventListener("pointerdown", e => {
     if (stk.sel && !e.target.closest(".stk-drawer") && !e.target.closest("#stkfab")) { stk.sel = null; refreshStickers(); }
     return;
   }
-  const key = stk.key, list = placed(key), s = list.find(x => x.id === el.dataset.sid); if (!s) return;
+  const key = stk.key = el.closest(".stk-layer").dataset.key, list = placed(key), s = list.find(x => x.id === el.dataset.sid); if (!s) return;
   const part = e.target.closest("[data-stk]");
   if (part && part.dataset.stk === "del") return;          // handled on click
   if (part && part.dataset.stk === "front") return;
   e.preventDefault();
   if (stk.sel !== s.id) { stk.sel = s.id; refreshStickers(); }
-  const live = app.querySelector(`.stk[data-sid="${s.id}"]`);
-  const layer = app.querySelector(".stk-layer").getBoundingClientRect();
+  const live = document.querySelector(`.stk[data-sid="${s.id}"]`);
+  const layer = live.closest(".stk-layer").getBoundingClientRect();
   const r = live.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (part && part.dataset.stk === "handle") {
@@ -171,7 +162,7 @@ document.addEventListener("click", e => {
     if (part.dataset.stk === "front") { list.push(list.splice(i, 1)[0]); save(); refreshStickers(); }
     return;
   }
-  if (e.target.closest("#stkfab")) { stk.drawer ? closeDrawer() : openDrawer(); return; }
+  if (e.target.closest("#stkfab")) { e.stopPropagation(); stk.drawer ? closeDrawer() : openDrawer(); return; }
   const pick = e.target.closest("[data-pick]");
   if (pick) { addSticker(pick.dataset.pick); return; }
   const setb = e.target.closest("[data-set]");
@@ -191,7 +182,9 @@ document.addEventListener("keydown", e => {
 });
 
 function addSticker(id) {
-  const layer = app.querySelector(".stk-layer"); if (!layer) return;
+  const leaf = document.querySelector(`#book .leaf[data-loc="${ui.activeLoc}"]`) || document.querySelector("#book .leaf[data-loc]:last-of-type");
+  const layer = leaf && leaf.querySelector(".stk-layer"); if (!layer) return;
+  stk.key = layer.dataset.key;
   const lr = layer.getBoundingClientRect();
   const y = Math.max(40, window.innerHeight * 0.42 - lr.top);
   const s = { id: uid(), s: id, x: 50 + (Math.random() * 16 - 8), y: Math.round(y), w: isWide(id) ? 150 : 84, r: Math.round(Math.random() * 16 - 8) };

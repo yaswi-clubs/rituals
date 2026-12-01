@@ -87,9 +87,10 @@ function missedYesterday(k){
 /* ---------- ui state ---------- */
 const ui = { tab:"today", day: todayKey(), week: mondayOf(todayKey()), open:null, taskOpen:null,
              edit:null, draft:null, confirm:null, restore:false, restoreText:"", resetAsk:false, eraseAsk:false, errors:null,
-             pageId:null, lib:false, pmenu:false, pdel:false, pxSel:null, calSel:null, rowEdit:null };
+             pageId:null, lib:false, pmenu:false, pdel:false, pxSel:null, calSel:null, rowEdit:null,
+             view:"book", loc:0, activeLoc:0, kind:null };
 let justTicked = null;
-const app = document.getElementById("app");
+let app = document.getElementById("app");
 
 /* ---------- theme ---------- */
 function applyTheme(){
@@ -136,11 +137,7 @@ function renderToday(){
     <div class="datebig"><h1><span class="daynum" aria-hidden="true">${RING}${dd.getDate()}</span>
       <span class="dname" aria-hidden="true"><span class="wd">${esc(weekdayName(k))}</span><span class="mo">${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}${isToday?` <span class="todaytag">today</span>`:""}</span></span>
       <span class="sr">${esc(weekdayName(k))} ${dd.getDate()} ${esc(dd.toLocaleDateString("en-GB",{month:"long"}))}</span></h1></div>
-    <div class="daynav">
-      <button class="iconbtn" data-a="day" data-n="-1" aria-label="Previous day">&lsaquo;</button>
-      ${isToday?"":`<button class="linkbtn" data-a="today">today</button>`}
-      <button class="iconbtn" data-a="day" data-n="1" aria-label="Next day">&rsaquo;</button>
-    </div></header><div class="squiggle" aria-hidden="true"></div>`;
+    ${isToday?"":`<div class="daynav"><a class="linkbtn" href="#today">to today</a></div>`}</header><div class="squiggle" aria-hidden="true"></div>`;
   if(!storageOK) h += `<p class="err">This browser isn't letting the page save. Ticks will be lost when you close it.</p>`;
 
   h += `<button class="switchrow" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""}>
@@ -161,7 +158,6 @@ function renderToday(){
   h += section("evening","Evening", k, L, markRows?missed:[], future);
   h += tasksBlock(k, isToday);
   h += closeBlock(k, L, future);
-  h += `<span class="pageno" aria-hidden="true">${dayOfYear(k)}</span>`;
   app.innerHTML = h;
   justTicked = null;
 }
@@ -253,10 +249,9 @@ function renderWeek(){
   const days = [0,1,2,3,4,5,6].map(i=>addDays(mon,i));
   const sun = days[6];
   const range = parseKey(mon).toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" to "+parseKey(sun).toLocaleDateString("en-GB",{day:"numeric",month:"short"});
-  let h = `<header class="weekhead"><button class="iconbtn" data-a="week" data-n="-7" aria-label="Previous week">&lsaquo;</button>
+  let h = `<header class="weekhead"><span></span>
     <div style="text-align:center"><h1 style="font-size:30px">Week ${isoWeek(mon)}</h1><div class="weekno">${esc(range)}</div></div>
-    <button class="iconbtn" data-a="week" data-n="7" aria-label="Next week">&rsaquo;</button></header>`;
-  if(mondayOf(today)!==mon) h += `<p style="text-align:center;margin:0"><button class="linkbtn" data-a="thisweek">this week</button></p>`;
+    <span></span></header>`;
   h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
     const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
@@ -318,7 +313,7 @@ function renderWhy(){
 
 /* ---------- render: edit ---------- */
 function renderEdit(){
-  let h = `<h1>Edit</h1><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
+  let h = `<p><a class="linkbtn" href="#today">&lsaquo; back to the journal</a></p><h1>Edit</h1><p class="muted">Tap a ritual to change it. Times sort themselves.</p>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
     h += `<div><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}</h2></div><ul class="hlist">`;
     const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
@@ -400,25 +395,27 @@ function readDraft(){
 /* ---------- render dispatch ---------- */
 function render(){
   applyTheme();
-  const tabFor = ui.tab==="page" ? "journal" : ui.tab;
-  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===tabFor?"page":"false"));
-  ({today:renderToday, week:renderWeek, why:renderWhy, edit:renderEdit, journal:renderJournal, page:renderPage})[ui.tab]();
-  mountStickers();
+  const book = bookEl(), sheet = sheetEl();
+  const showBook = ui.view==="book";
+  book.hidden = !showBook; sheet.hidden = showBook;
+  if(showBook){ renderBook(); }
+  else { app = sheet; (ui.view==="edit" ? renderEdit : renderLibrary)(); }
+  const d = showBook ? BOOK[ui.loc] : null, vis = showBook ? visibleLocs(ui.loc).filter(x=>x!==null && x>=0).map(x=>BOOK[x]) : [];
+  const on = {
+    today: vis.some(x=>x.kind==="day" && x.key===todayKey()),
+    week: vis.some(x=>x.kind==="week" && x.key===mondayOf(todayKey())),
+    journal: vis.some(x=>x.kind==="index") || ui.view==="library",
+    why: vis.some(x=>x.kind==="why"),
+    edit: ui.view==="edit" };
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", on[b.dataset.tab]?"page":"false"));
+  document.getElementById("stkfab").disabled = !showBook || ui.loc===0;
 }
 const TABS = ["today","week","journal","why","edit"];
-function go(tab, pageId){
-  if(ui.tab===tab && tab==="today"){ ui.day = todayKey(); }
-  if(tab==="journal") ui.lib = false;
-  ui.tab = tab; ui.open=null; ui.taskOpen=null; stk.sel=null; closeDrawer();
-  ui.pageId = pageId || null; ui.pmenu=false; ui.pdel=false; ui.pxSel=null; ui.calSel=null; ui.rowEdit=null;
-  const h = tab==="page" ? "#page/"+pageId : "#"+tab;
-  if(location.hash !== h) history.pushState(null,"",h);
-  render(); window.scrollTo(0,0);
-}
-function route(){
-  const h = location.hash.slice(1);
-  if(h.startsWith("page/")) return ["page", h.slice(5)];
-  return [TABS.includes(h) ? h : "today", null];
+function go(tab){
+  closeDrawer(); stk.sel=null;
+  if(tab==="edit"){ ui.view="edit"; if(location.hash!=="#edit") history.pushState(null,"","#edit"); render(); window.scrollTo(0,0); return; }
+  const route = {today:"day/"+todayKey(), week:"week/"+mondayOf(todayKey()), journal:"index", why:"why"}[tab];
+  jumpTo(route);
 }
 let toastTimer;
 function toast(msg){
@@ -441,7 +438,7 @@ function moveTask(t){
 const backupJSON = () => JSON.stringify({app:"rituals", version:2, exported:new Date().toISOString(), data:S}, null, 2);
 
 document.addEventListener("click", e=>{
-  const tab = e.target.closest(".tab"); if(tab){ go(tab.dataset.tab); return; }
+  const tab = e.target.closest(".tab"); if(tab){ if(tab.dataset.tab) go(tab.dataset.tab); return; }
   const b = e.target.closest("[data-a]"); if(!b || b.tagName==="FORM") return;
   const a = b.dataset.a, id = b.dataset.id, v = b.dataset.v;
   if(a.startsWith("j-")){ e.preventDefault(); journalClick(a, b); return; }
@@ -452,7 +449,7 @@ document.addEventListener("click", e=>{
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
     case "openrow": ui.open = ui.open===id?null:id; break;
-    case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.tab="edit"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.replaceState(null,"","#edit"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
+    case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.view="edit"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.pushState(null,"","#edit"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
     case "tasktoggle": { const t=S.tasks.find(x=>x.id===id); t.status = t.status==="open"?"done":"open"; save(); break; }
     case "opentask": ui.taskOpen = ui.taskOpen===id?null:id; break;
     case "taskset": { const t=S.tasks.find(x=>x.id===id); if(v==="moved") moveTask(t); else t.status=v; ui.taskOpen=null; save(); if(v==="moved") toast("Moved to tomorrow"); break; }
@@ -480,7 +477,7 @@ document.addEventListener("click", e=>{
     case "resetdo": S.habits = DEFAULT_HABITS.map(h=>({...h, days:[...h.days]})); ui.resetAsk=false; ui.edit=null; save(); toast("Rituals reset to defaults"); break;
     case "eraseask": ui.eraseAsk=true; break;
     case "erasecancel": ui.eraseAsk=false; break;
-    case "erasedo": S=freshState(); save(); ui.eraseAsk=false; ui.edit=null; toast("Everything erased"); break;
+    case "erasedo": S=freshState(); save(); ui.eraseAsk=false; ui.edit=null; toast("Everything erased"); BOOK=bookPages(); ui.loc=Math.max(0,locOf("day/"+todayKey())); break;
     default: return;
   }
   render();
@@ -541,19 +538,20 @@ document.addEventListener("change", e=>{
   }
 });
 
-/* day rollover and hash routing */
+/* day rollover */
 let lastToday = todayKey();
 document.addEventListener("visibilitychange", ()=>{
   if(document.visibilityState!=="visible") return;
   const t=todayKey();
-  if(t!==lastToday){ if(ui.day===lastToday) ui.day=t; ui.week=mondayOf(t); lastToday=t; render(); }
+  if(t!==lastToday){
+    const onOldToday = ui.view==="book" && visibleLocs(ui.loc).some(l=>l!==null && l>=0 && BOOK[l] && BOOK[l].route==="day/"+lastToday);
+    lastToday=t;
+    if(onOldToday) jumpTo("day/"+t, {instant:true}); else render();
+  }
 });
-window.addEventListener("hashchange", ()=>{ const [t,id]=route(); if(t!==ui.tab || id!==ui.pageId) go(t,id); });
-window.addEventListener("popstate", ()=>{ const [t,id]=route(); if(t!==ui.tab || id!==ui.pageId) go(t,id); });
 window.addEventListener("storage", e=>{ if(e.key===KEY){ S=load(); render(); } });
 
-{ const [t,id] = route(); ui.tab = t; ui.pageId = id; }
-render();
+bookBoot();
 
 if("serviceWorker" in navigator && location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
