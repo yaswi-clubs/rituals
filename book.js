@@ -160,6 +160,7 @@ function renderBook() {
     applyCtx(d); app = body;
     RENDER(d.kind)();
     if (l > 0) leaf.insertAdjacentHTML("beforeend", `<span class="folio" aria-hidden="true">${l}</span>`);
+    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("afterbegin", `<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="Page settings for ${esc(d.title)}">${COG}<span>Page settings</span></button>`);
     if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<button class="leaf-insert" data-a="j-insert" aria-label="Add a page after ${esc(d.title)}">+ page</button>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
@@ -205,7 +206,7 @@ function flipTo(newLoc, opts = {}) {
   if (!wasBook || sameView || opts.instant || reduceMQ.matches) { render(); if (!sameView) window.scrollTo(0, 0); return; }
   animateFlip(oldLoc, newLoc);
 }
-function resetPageUi() { ui.open = null; ui.taskOpen = null; ui.pmenu = false; ui.pdel = false; ui.pxSel = null; ui.calSel = null; ui.rowEdit = null; }
+function resetPageUi() { if (ui.psheet) { ui.psheet = null; ui.psMove = false; ui.psUndo = null; ui.ppPage = null; } ui.open = null; ui.taskOpen = null; ui.pmenu = false; ui.pdel = false; ui.pxSel = null; ui.calSel = null; ui.rowEdit = null; }
 
 function animateFlip(oldLoc, newLoc) {
   const book = bookEl(), dir = newLoc > oldLoc ? 1 : -1, spread = isSpread();

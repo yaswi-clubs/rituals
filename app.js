@@ -401,6 +401,7 @@ function render(){
   const canDraw = showBook && ui.loc!==0;
   document.getElementById("drawtab").disabled = !canDraw;
   if(!canDraw && drw.on) setDrawing(false); else renderToolbar();
+  renderPageSheet();
 }
 const TABS = ["today","week","journal","why","edit"];
 function go(tab){
