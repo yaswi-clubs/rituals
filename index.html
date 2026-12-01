@@ -202,7 +202,7 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 /* tab bar */
 .tabbar{position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; justify-content:center; background:var(--paper); border-top:1.5px solid var(--rule); padding-bottom:env(safe-area-inset-bottom)}
 .tabbar .inner{display:flex; width:100%; max-width:480px}
-.tab{flex:1; min-height:var(--tabbar); border:0; background:none; font-size:17px; color:var(--ink-soft); position:relative; font-variation-settings:"INFM" 60}
+.tab{flex:1; min-width:0; min-height:var(--tabbar); border:0; background:none; font-size:16px; padding:0 2px; color:var(--ink-soft); position:relative; font-variation-settings:"INFM" 60}
 .tab[aria-current="page"]{color:var(--ink); font-weight:600}
 .tab[aria-current="page"]::after{content:""; position:absolute; left:28%; right:28%; bottom:14px; height:6px; background:var(--hi); border-radius:3px 6px 2px 5px}
 .toast{position:fixed; left:50%; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--paper); padding:8px 16px; border-radius:14px 10px 15px 11px; font-size:15px; z-index:9; max-width:90vw}
@@ -445,9 +445,16 @@ textarea.line.area{resize:vertical; line-height:1.5; background-image:linear-gra
 .stk-up{top:-22px; left:-22px; font-size:15px}
 .stk-h{bottom:-22px; right:-22px; cursor:nwse-resize}
 .stk-h::after{content:""; width:10px; height:10px; border-right:2px solid var(--ink); border-bottom:2px solid var(--ink); transform:rotate(0deg)}
-.stkfab{position:fixed; right:max(16px, calc(50% - 240px + 16px)); bottom:calc(var(--tabbar) + 16px + env(safe-area-inset-bottom)); z-index:6; width:56px; height:56px; border-radius:50% 46% 52% 48%;
+.stkfab{position:fixed; right:max(14px, calc(50% - 240px + 14px)); bottom:calc(var(--tabbar) + 96px + env(safe-area-inset-bottom)); z-index:6; width:56px; height:56px; border-radius:50% 46% 52% 48%;
   border:2px solid var(--ink); background:var(--paper); color:var(--ink); display:grid; place-items:center; box-shadow:0 6px 16px -8px rgba(20,28,60,.45)}
-.stkfab[hidden],.stk-drawer[hidden]{display:none}
+.stk-drawer[hidden]{display:none}
+.tab-stk{color:var(--ink)}
+.tab-stk[aria-expanded="true"]{font-weight:600}
+.tab-stk[aria-expanded="true"]::after{content:""; position:absolute; left:22%; right:22%; bottom:14px; height:6px; background:color-mix(in srgb, var(--lilac) 55%, transparent); border-radius:3px 6px 2px 5px}
+.tab-stk:disabled{opacity:.35}
+@media (max-width:380px){.tab{font-size:14.5px}}
+body.spread .stkfab{right:max(18px, calc(50% - 580px - 74px)); bottom:calc(var(--tabbar) + 24px)}
+@media (max-width:1300px){body.spread .stkfab{right:18px; bottom:calc(var(--tabbar) + 24px)}}
 .stkfab svg{width:30px; height:30px}
 .stkfab svg *{fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .stkfab svg circle{fill:currentColor; stroke:none}
@@ -459,25 +466,106 @@ textarea.line.area{resize:vertical; line-height:1.5; background-image:linear-gra
 .stk-pick.wide{grid-column:span 2; aspect-ratio:auto}
 .stk-pick svg{width:100%; height:auto; max-height:56px}
 @media print{.stkfab,.stk-drawer,.tabbar{display:none}}
+
+/* ===== the book ===== */
+:root{ --cover:#22305E; --cover-hi:#2E3D72; --edge1:#E1E7EE; --edge2:#CCD4DF; --thread:#9C8BC4; --foil:#E9B65A; --deskpat:rgba(34,48,94,.035) }
+:root[data-theme="night"]{ --cover:#2A3766; --cover-hi:#36457C; --edge1:#1C2443; --edge2:#26305A; --thread:#6E5F9A; --foil:#C99A3F; --deskpat:rgba(255,255,255,.02) }
+body{background:var(--desk)}
+.desk{min-height:100vh; min-height:100dvh; background-color:var(--desk);
+  background-image:radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.35), transparent 60%), var(--grain);
+  padding:calc(16px + env(safe-area-inset-top)) 0 calc(var(--tabbar) + 34px + env(safe-area-inset-bottom))}
+:root[data-theme="night"] .desk{background-image:radial-gradient(ellipse at 50% 0%, rgba(120,140,220,.08), transparent 60%), var(--grain)}
+.sheet.page{margin-top:0}
+.book{position:relative; margin:0 auto; display:flex; align-items:stretch; perspective:2400px; touch-action:pan-y pinch-zoom}
+.book[hidden]{display:none}
+.book.is-single{width:min(480px, calc(100vw - 18px))}
+.book.is-spread{width:min(1160px, calc(100vw - 56px))}
+.leaf{position:relative; flex:1 1 0; min-width:0; min-height:calc(100dvh - var(--tabbar) - 70px);
+  background-color:var(--paper); background-image:var(--grain), radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px);
+  background-size:180px 180px, 19px 19px; background-position:0 0, 9px 9px;
+  padding:20px 20px 64px}
+.leaf-body{position:relative; min-height:100%}
+/* spine shadow on the bound edge */
+.leaf::before{content:""; position:absolute; top:0; bottom:0; width:44px; pointer-events:none; z-index:1}
+.leaf-single::before,.leaf-right::before{left:0; background:linear-gradient(90deg, rgba(20,28,60,.20), rgba(20,28,60,.06) 16px, transparent 44px)}
+.leaf-left::before{right:0; background:linear-gradient(270deg, rgba(20,28,60,.22), rgba(20,28,60,.06) 16px, transparent 44px)}
+:root[data-theme="night"] .leaf-single::before,:root[data-theme="night"] .leaf-right::before{background:linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.12) 16px, transparent 44px)}
+:root[data-theme="night"] .leaf-left::before{background:linear-gradient(270deg, rgba(0,0,0,.45), rgba(0,0,0,.12) 16px, transparent 44px)}
+/* gutters and stacked page edges */
+.leaf-single{padding-left:34px; border-radius:2px 6px 6px 2px;
+  box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 3px 3px 0 var(--edge1), 4px 4px 0 var(--edge2), 5px 5px 0 var(--edge1), 8px 7px 0 var(--cover), -5px 0 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
+.leaf-right{padding-left:36px; border-radius:0 6px 6px 0;
+  box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 3px 3px 0 var(--edge1), 4px 4px 0 var(--edge2), 5px 5px 0 var(--edge1), 8px 7px 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
+.leaf-left{padding-right:36px; border-radius:6px 0 0 6px;
+  box-shadow:-1px 1px 0 var(--edge1), -2px 2px 0 var(--edge2), -3px 3px 0 var(--edge1), -4px 4px 0 var(--edge2), -5px 5px 0 var(--edge1), -8px 7px 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
+.leaf-none{visibility:hidden; box-shadow:none}
+.leaf-blank .leaf-body{min-height:200px}
+.stitches{position:absolute; left:50%; top:24px; bottom:24px; width:2px; margin-left:-1px; z-index:5; pointer-events:none; opacity:.55;
+  background:repeating-linear-gradient(to bottom, var(--thread) 0 9px, transparent 9px 26px)}
+.ribbon{position:absolute; top:-10px; width:12px; height:calc(100% + 46px); z-index:6; pointer-events:none;
+  background:linear-gradient(90deg, #B98027, #E3A945 45%, #C98F2E); box-shadow:1px 2px 3px rgba(10,16,40,.25);
+  clip-path:polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 9px), 0 100%)}
+.is-single .ribbon{left:12px}
+.is-spread .ribbon{left:calc(50% + 12px)}
+.folio{position:absolute; bottom:18px; font-size:13px; color:var(--pencil); font-variation-settings:"INFM" 100; z-index:2}
+.leaf-single .folio,.leaf-right .folio{right:62px}
+.leaf-left .folio{left:62px}
+/* dog-eared corners turn the page */
+.corner{position:absolute; bottom:0; width:56px; height:56px; border:0; background:none; padding:0; z-index:7; cursor:pointer}
+.corner span{position:absolute; bottom:0; width:30px; height:30px; transition:width .15s, height .15s; filter:drop-shadow(-1px -1px 1.5px rgba(10,16,40,.22))}
+.corner-next{right:0}
+.corner-next span{right:0; background:linear-gradient(315deg, var(--desk) 0 49%, var(--edge1) 50% 100%); border-top-left-radius:4px}
+.corner-prev{left:0}
+.corner-prev span{left:0; background:linear-gradient(45deg, var(--desk) 0 49%, var(--edge1) 50% 100%); border-top-right-radius:4px; filter:drop-shadow(1px -1px 1.5px rgba(10,16,40,.22))}
+.corner:hover span,.corner:focus-visible span{width:40px; height:40px}
+@media (prefers-reduced-motion: reduce){.corner span{transition:none}}
+/* the cover */
+.leaf.kind-cover{background:var(--cover); background-image:var(--grain), radial-gradient(ellipse at 30% 20%, var(--cover-hi), transparent 70%); color:#DCE3F5; padding:0;
+  border-radius:4px 12px 12px 4px; box-shadow:2px 2px 0 var(--edge1), 4px 4px 0 var(--edge2), 0 26px 44px -18px rgba(10,16,40,.6)}
+.leaf.kind-cover::before{background:linear-gradient(90deg, rgba(0,0,0,.35), rgba(255,255,255,.06) 10px, transparent 26px)}
+.cover-face{position:relative; min-height:calc(100dvh - var(--tabbar) - 70px); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:40px 30px}
+.cover-band{position:absolute; top:0; bottom:0; right:38px; width:16px; background:linear-gradient(90deg, #7A6AA6, #A895D2 45%, #8676B6); box-shadow:2px 0 4px rgba(0,0,0,.3)}
+.cover-emboss{width:84px; height:84px; color:var(--foil); filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.cover-emboss svg{width:100%; height:100%}
+.cover-title{margin:6px 0 0; font-size:64px; font-weight:700; font-variation-settings:"INFM" 100, "BNCE" 30; color:rgba(220,227,245,.82);
+  text-shadow:0 -1px 0 rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.14)}
+.cover-sub{margin:0; letter-spacing:.4em; color:rgba(220,227,245,.55); font-size:16px}
+.cover-open{margin-top:36px; min-height:46px; padding:0 22px; border:1.5px solid rgba(220,227,245,.5); background:transparent; color:#DCE3F5; border-radius:14px 11px 15px 12px; font-weight:600}
+.kind-cover .folio,.kind-cover .corner{display:none}
+/* the end page */
+.endpage{padding-top:30vh; text-align:center}
+.endpage-t{font-size:30px; margin:0}
+/* turning */
+.turner{position:absolute; z-index:20; transform-style:preserve-3d; pointer-events:none}
+.face{position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; background:var(--paper)}
+.face-back{transform:rotateY(180deg)}
+.face-plain{background-color:var(--paper); background-image:var(--grain), radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px); background-size:180px 180px, 19px 19px}
+.face > .leaf{position:absolute; top:0; left:0; width:100%; margin:0; box-shadow:none; min-height:100%}
+.face::after{content:""; position:absolute; inset:0; pointer-events:none; animation:pageshade .64s ease-in-out both}
+.face-front::after{background:linear-gradient(90deg, rgba(10,16,40,.28), rgba(10,16,40,0) 55%)}
+.face-back::after{background:linear-gradient(270deg, rgba(10,16,40,.28), rgba(10,16,40,0) 55%)}
+@keyframes pageshade{0%{opacity:0} 50%{opacity:1} 100%{opacity:.1}}
+.flip-static{position:absolute !important; z-index:19; margin:0; pointer-events:none}
+.daynav .linkbtn{text-decoration-style:wavy}
 </style>
 </head>
 <body>
-<div class="page"><main id="app" tabindex="-1"></main></div>
+<div class="desk"><div id="book" class="book" aria-live="polite"></div><main id="app" class="sheet page" tabindex="-1" hidden></main></div>
 <nav class="tabbar" aria-label="Sections"><div class="inner">
   <button class="tab" data-tab="today">Today</button>
   <button class="tab" data-tab="week">Week</button>
   <button class="tab" data-tab="journal">Journal</button>
   <button class="tab" data-tab="why">Why</button>
   <button class="tab" data-tab="edit">Edit</button>
+  <button class="tab tab-stk" id="stkfab" aria-expanded="false" aria-controls="stkdrawer">Stickers</button>
 </div></nav>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<button id="stkfab" class="stkfab" aria-label="Stickers" aria-expanded="false" aria-controls="stkdrawer" hidden>
-  <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 6h18l8 8v14c0 4-2 6-6 6H12c-4 0-6-2-6-6V8c0-1 1-2 2-2z"/><path d="M26 6v6c0 1.5 1 2.5 2.5 2.5H34"/><path d="M14 20c1 3 4 4 6 4s5-1 6-4"/><circle cx="15" cy="15" r="1.4"/><circle cx="25" cy="15" r="1.4"/></svg>
-</button>
+
 <div id="stkdrawer" class="stk-drawer" role="dialog" aria-label="Sticker drawer" hidden></div>
 
 <script src="stickers.js"></script>
 <script src="journal.js"></script>
+<script src="book.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

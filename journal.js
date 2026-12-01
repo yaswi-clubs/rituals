@@ -163,12 +163,11 @@ const D = (p, k, init) => (p.data[k] === undefined ? (p.data[k] = init) : p.data
 
 /* ---------- views ---------- */
 function renderJournal() {
-  if (ui.lib) return renderLibrary();
   const pages = S.pages.slice();
   let h = `<header class="jhead"><h1 class="brush">Index</h1><button class="btn" data-a="j-lib">+ New page</button></header>
     <div class="squiggle" aria-hidden="true"></div>
     <ul class="idx">
-      <li><a class="idx-row" href="#today" data-a="j-today"><span class="idx-ico">${STICKER_BY_ID["c-sun"].svg}</span><span class="idx-t">Daily rituals</span><span class="idx-p">today</span></a></li>
+      <li><a class="idx-row" href="#today"><span class="idx-ico">${STICKER_BY_ID["c-sun"].svg}</span><span class="idx-t">Daily rituals</span><span class="idx-p">today, p. ${locOf("day/" + todayKey())}</span></a></li>
     </ul>`;
   if (!pages.length) h += `<p class="muted" style="margin-top:18px">Nothing here yet. Add a page from the library: a habit tracker, a monthly calendar, a list.</p>
     <p><button class="btn" data-a="j-lib">Open the library</button></p>`;
@@ -179,7 +178,7 @@ function renderJournal() {
     h += `<div class="sechead"><h2 class="tape ${tapeFor(g)}">${g}</h2></div><ul class="idx">`;
     for (const p of list) {
       const t = TPL[p.tpl];
-      h += `<li><a class="idx-row" href="#page/${p.id}"><span class="idx-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID["sparkles"]).svg}</span><span class="idx-t">${esc(p.title)}</span><span class="idx-p">${esc(periodLabel(p.period))}</span></a></li>`;
+      h += `<li><a class="idx-row" href="#page/${p.id}"><span class="idx-ico">${(STICKER_BY_ID[t.icon] || STICKER_BY_ID["sparkles"]).svg}</span><span class="idx-t">${esc(p.title)}</span><span class="idx-p">${esc(periodLabel(p.period))}${locOf("page/" + p.id) > 0 ? ", p. " + locOf("page/" + p.id) : ""}</span></a></li>`;
     }
     h += `</ul>`;
   }
@@ -203,10 +202,10 @@ function renderLibrary() {
 
 function renderPage() {
   const p = pageById(ui.pageId);
-  if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#journal">Back to the index</a></p>`; return; }
+  if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#index">Back to the index</a></p>`; return; }
   const t = TPL[p.tpl];
   const per = periodLabel(p.period);
-  let h = `<header class="jhead"><a class="iconbtn" href="#journal" aria-label="Back to the index">&lsaquo;</a>
+  let h = `<header class="jhead"><a class="iconbtn" href="#index" aria-label="Back to the index">&lsaquo;</a>
       <span class="pmeta">${esc(per)}</span><button class="linkbtn" data-a="j-menu">page</button></header>
     <label class="sr" for="ptitle">Page title</label>
     <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">`;
@@ -446,19 +445,18 @@ function journalClick(a, el) {
   const p = el.dataset.p ? pageById(el.dataset.p) : pageById(ui.pageId);
   const k = el.dataset.b, i = +el.dataset.i, j = el.dataset.j, f = el.dataset.f, n = +el.dataset.n;
   switch (a) {
-    case "j-lib": ui.lib = true; break;
-    case "j-libclose": ui.lib = false; break;
-    case "j-today": location.hash = "#today"; return true;
+    case "j-lib": ui.libFrom = BOOK[ui.loc] ? BOOK[ui.loc].route : "index"; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
+    case "j-libclose": jumpTo(ui.libFrom || "index", { instant: true }); return true;
+    case "j-today": jumpTo("day/" + todayKey()); return true;
     case "j-new": {
-      ui.lib = false;
-      if (el.dataset.v === "rituals") { location.hash = "#today"; return true; }
-      const np = createPage(el.dataset.v); location.hash = "#page/" + np.id; return true;
+      if (el.dataset.v === "rituals") { jumpTo("day/" + todayKey(), { instant: true }); return true; }
+      const np = createPage(el.dataset.v); jumpTo("page/" + np.id, { instant: true }); toast("Added to the book by its date"); return true;
     }
     case "j-menu": ui.pmenu = !ui.pmenu; ui.pdel = false; break;
     case "j-del": ui.pdel = true; break;
     case "j-delno": ui.pdel = false; break;
-    case "j-deldo": { S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); location.hash = "#journal"; return true; }
-    case "j-next": { const np = carryForward(p); ui.pmenu = false; toast("Started " + periodLabel(np.period)); location.hash = "#page/" + np.id; return true; }
+    case "j-deldo": { S.pages = S.pages.filter(x => x.id !== p.id); delete S.stickers["page:" + p.id]; save(); ui.pmenu = false; ui.pdel = false; toast(`Deleted "${p.title}"`); jumpTo("index"); return true; }
+    case "j-next": { const np = carryForward(p); ui.pmenu = false; toast("Started " + periodLabel(np.period)); jumpTo("page/" + np.id); return true; }
     case "j-sig": { const it = p.data[k][i]; it.s = SIGS[(SIGS.indexOf(it.s) + 1) % SIGS.length]; save(); break; }
     case "j-check": { const it = p.data[k][i]; it.done = !it.done; save(); break; }
     case "j-tcheck": { const r = p.data[k][i]; r[f] = !r[f]; save(); break; }
@@ -530,11 +528,11 @@ document.addEventListener("change", e => {
 function renderKeepFocus() {
   setTimeout(() => {
     const a = document.activeElement, keys = ["p", "b", "i", "j", "f", "jt", "pf", "close"];
-    const sig = a && a !== document.body && app.contains(a) ? keys.map(k => a.dataset[k] || "") .join("|") + "|" + (a.name || "") + "|" + (a.id || "") : null;
+    const sig = a && a !== document.body && document.getElementById("book").contains(a) || app.contains(a) ? keys.map(k => a.dataset[k] || "") .join("|") + "|" + (a.name || "") + "|" + (a.id || "") : null;
     const pos = sig && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
     render();
     if (!sig) return;
-    const match = [...app.querySelectorAll("input,textarea,select")].find(x => keys.map(k => x.dataset[k] || "").join("|") + "|" + (x.name || "") + "|" + (x.id || "") === sig);
+    const match = [...document.querySelectorAll("#book input,#book textarea,#book select,#app input,#app textarea,#app select")].find(x => keys.map(k => x.dataset[k] || "").join("|") + "|" + (x.name || "") + "|" + (x.id || "") === sig);
     if (match) { match.focus({ preventScroll: true }); if (pos) try { match.setSelectionRange(pos[0], pos[1]); } catch (_) {} }
   }, 0);
 }

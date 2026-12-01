@@ -1,0 +1,287 @@
+"use strict";
+/* =========================================================
+   The book: one stitched notebook, every page in date order.
+   Cover, How this journal works, Index, then ritual weeks and
+   days and journal pages by date, then a blank page at the end.
+   Edit and the template library sit outside the book.
+   ========================================================= */
+
+const bookEl = () => document.getElementById("book");
+const sheetEl = () => document.getElementById("app");
+const spreadMQ = matchMedia("(min-width: 900px) and (orientation: landscape)");
+const reduceMQ = matchMedia("(prefers-reduced-motion: reduce)");
+const isSpread = () => spreadMQ.matches;
+
+/* ---------- page order ---------- */
+function pageDate(p) {
+  const kind = periodKind(p.period);
+  if (kind === "day") return p.period;
+  if (kind === "week") return p.period.slice(2);
+  if (kind === "month") return p.period + "-01";
+  if (kind === "year") return p.period + "-01-01";
+  return keyOf(new Date(p.created));
+}
+function pageRank(p) {
+  const kind = periodKind(p.period);
+  if (kind === "year") return 0;
+  if (kind === "month") return p.tpl === "cover" ? 1 : 1.5;
+  if (kind === "week") return 2;
+  if (kind === "day") return 3;
+  return 5;
+}
+function bookPages() {
+  const today = todayKey();
+  let last = today;
+  for (const t of S.tasks) if (t.date > last) last = t.date;
+  for (const k of Object.keys(S.log)) if (k > last) last = k;
+  const first = S.startDate && S.startDate < today ? S.startDate : today;
+  const dated = [];
+  for (let m = mondayOf(first); m <= last; m = addDays(m, 7))
+    dated.push({ kind: "week", key: m, route: "week/" + m, date: m, rank: 2.5, title: "Week " + isoWeek(m) });
+  for (let d = first; d <= last; d = addDays(d, 1))
+    dated.push({ kind: "day", key: d, route: "day/" + d, date: d, rank: 4, title: weekdayName(d) + " " + parseKey(d).getDate() });
+  for (const p of S.pages) if (TPL[p.tpl])
+    dated.push({ kind: "page", id: p.id, route: "page/" + p.id, date: pageDate(p), rank: pageRank(p), title: p.title, created: p.created });
+  dated.sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank || (a.created || "").localeCompare(b.created || ""));
+  return [
+    { kind: "cover", route: "cover", title: "Cover" },
+    { kind: "why", route: "why", title: "How this journal works" },
+    { kind: "index", route: "index", title: "Index" },
+    ...dated,
+    { kind: "end", route: "end", title: "A blank page" },
+  ];
+}
+let BOOK = [];
+const locOf = route => BOOK.findIndex(d => d.route === route);
+
+/* ---------- which pages are open ---------- */
+function leftOf(loc) { return loc === 0 ? 0 : (loc % 2 === 1 ? loc : loc - 1); }
+function visibleLocs(loc) {
+  if (!isSpread()) return [loc];
+  if (loc === 0) return [null, 0];
+  const L = leftOf(loc); return [L, L + 1 < BOOK.length ? L + 1 : -1];
+}
+function nextLoc(loc) { if (!isSpread()) return Math.min(BOOK.length - 1, loc + 1); return loc === 0 ? 1 : Math.min(BOOK.length - 1, leftOf(loc) + 2); }
+function prevLoc(loc) { if (!isSpread()) return Math.max(0, loc - 1); const L = leftOf(loc); return L <= 1 ? 0 : L - 2; }
+
+/* ---------- context: each page knows its own day, week or page ---------- */
+function applyCtx(d) {
+  if (!d) return;
+  ui.kind = d.kind;
+  if (d.kind === "day") ui.day = d.key;
+  if (d.kind === "week") ui.week = d.key;
+  if (d.kind === "page") ui.pageId = d.id;
+}
+function leafDesc(leaf) { const l = +leaf.dataset.loc; return BOOK[l]; }
+// Before any handler runs, point the shared ui state at the page the event happened on.
+for (const type of ["pointerdown", "click", "input", "change", "submit", "focusin", "keydown"]) {
+  document.addEventListener(type, e => {
+    const leaf = e.target && e.target.closest && e.target.closest(".leaf");
+    if (!leaf || leaf.dataset.loc === undefined) return;
+    applyCtx(leafDesc(leaf));
+    app = leaf.querySelector(".leaf-body");
+    ui.activeLoc = +leaf.dataset.loc;
+  }, true);
+}
+
+/* ---------- rendering ---------- */
+const RENDER = kind => ({
+  cover: renderCover, why: renderWhy, index: renderJournal, week: renderWeek,
+  day: renderToday, page: renderPage, end: renderEnd,
+})[kind];
+function renderBook() {
+  BOOK = bookPages();
+  if (ui.loc >= BOOK.length) ui.loc = BOOK.length - 1;
+  const book = bookEl(), spread = isSpread();
+  const locs = visibleLocs(ui.loc);
+  document.body.classList.toggle("spread", spread);
+  book.className = "book " + (spread ? "is-spread" : "is-single") + (ui.loc === 0 ? " is-closed" : "");
+  book.innerHTML = (spread && ui.loc !== 0 ? `<div class="stitches" aria-hidden="true"></div>` : "") +
+    (locs.some(l => l !== null && l >= 0 && BOOK[l].route === "day/" + todayKey()) ? `<div class="ribbon" aria-hidden="true"></div>` : "");
+  locs.forEach((l, i) => {
+    const side = spread ? (i === 0 ? "left" : "right") : "single";
+    const leaf = document.createElement("section");
+    leaf.className = "leaf leaf-" + side + (l === null ? " leaf-none" : "") + (l === -1 ? " leaf-blank" : "") + (l !== null && l >= 0 ? " kind-" + BOOK[l].kind : "");
+    book.appendChild(leaf);
+    if (l === null) { leaf.setAttribute("aria-hidden", "true"); return; }
+    if (l === -1) { leaf.innerHTML = `<div class="leaf-body"></div>`; return; }
+    const d = BOOK[l];
+    leaf.dataset.loc = l; leaf.dataset.route = d.route;
+    leaf.setAttribute("aria-label", d.title + (l ? ", page " + l : ""));
+    leaf.innerHTML = `<div class="leaf-body"></div>`;
+    const body = leaf.firstChild;
+    applyCtx(d); app = body;
+    RENDER(d.kind)();
+    if (l > 0) leaf.insertAdjacentHTML("beforeend", `<span class="folio" aria-hidden="true">${l}</span>`);
+    const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
+    if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
+    if (canNext && l > 0) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-next" data-flip="1" aria-label="Next page"><span></span></button>`);
+    mountStickersIn(leaf, stickerKey(d));
+  });
+  // leave the shared state pointing at the page that was last touched (or the right-hand one)
+  const active = [...book.querySelectorAll(".leaf[data-loc]")].find(x => +x.dataset.loc === ui.activeLoc) || book.querySelector(".leaf[data-loc]:last-of-type") || book.querySelector(".leaf[data-loc]");
+  if (active) { applyCtx(leafDesc(active)); app = active.querySelector(".leaf-body"); ui.activeLoc = +active.dataset.loc; }
+  const r = BOOK[ui.loc] && BOOK[ui.loc].route;
+  if (r && location.hash !== "#" + r) history.replaceState(null, "", "#" + r);
+}
+
+function renderCover() {
+  app.innerHTML = `<div class="cover-face">
+    <div class="cover-band" aria-hidden="true"></div>
+    <div class="cover-emboss" aria-hidden="true">${coverMark()}</div>
+    <h1 class="cover-title">Rituals</h1>
+    <p class="cover-sub">${esc(String(new Date().getFullYear()))}</p>
+    <button class="cover-open" data-flip="1">Open the journal</button>
+  </div>`;
+}
+function coverMark() {
+  return `<svg viewBox="0 0 64 64"><defs><mask id="cm"><rect width="64" height="64" fill="#fff"/><circle cx="34" cy="26" r="13" fill="#000"/></mask></defs>
+    <circle cx="27" cy="31" r="16" fill="currentColor" mask="url(#cm)"/><circle cx="46" cy="18" r="5" fill="currentColor"/>
+    <path d="M14 52c8-2 16 2 24 0s12-2 14 0" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+}
+function renderEnd() {
+  app.innerHTML = `<div class="endpage"><p class="brush endpage-t">A blank page</p>
+    <p class="muted">Add a page from the library. It slots into the book by its date.</p>
+    <p><button class="btn" data-a="j-lib">+ New page</button></p></div>`;
+}
+
+/* ---------- moving through the book ---------- */
+let flipping = false;
+function jumpTo(route, opts = {}) {
+  BOOK = bookPages();
+  let l = locOf(route);
+  if (l < 0) l = route.startsWith("day/") ? locOf("day/" + todayKey()) : locOf("index");
+  ui.view = "book";
+  flipTo(l, opts);
+}
+function flipTo(newLoc, opts = {}) {
+  if (flipping) return;
+  closeDrawer(); stk.sel = null;
+  const wasBook = !bookEl().hidden && bookEl().children.length;
+  const oldLoc = ui.loc;
+  const sameView = JSON.stringify(visibleLocs(oldLoc)) === JSON.stringify(visibleLocs(newLoc));
+  ui.loc = newLoc; ui.activeLoc = newLoc; resetPageUi();
+  if (!wasBook || sameView || opts.instant || reduceMQ.matches) { render(); if (!sameView) window.scrollTo(0, 0); return; }
+  animateFlip(oldLoc, newLoc);
+}
+function resetPageUi() { ui.open = null; ui.taskOpen = null; ui.pmenu = false; ui.pdel = false; ui.pxSel = null; ui.calSel = null; ui.rowEdit = null; }
+
+function animateFlip(oldLoc, newLoc) {
+  const book = bookEl(), dir = newLoc > oldLoc ? 1 : -1, spread = isSpread();
+  window.scrollTo(0, 0);
+  const snap = side => { const el = book.querySelector(".leaf-" + side); return el ? { clone: el.cloneNode(true), rect: el.getBoundingClientRect() } : null; };
+  const before = { left: snap("left"), right: snap("right"), single: snap("single") };
+  render();
+  const after = { left: snap("left"), right: snap("right"), single: snap("single") };
+  const bRect = book.getBoundingClientRect();
+  const place = (el, rect) => { el.style.left = (rect.left - bRect.left) + "px"; el.style.top = (rect.top - bRect.top) + "px"; el.style.width = rect.width + "px"; };
+  const overlays = [];
+  const staticCopy = s => { if (!s) return; const c = s.clone; c.classList.add("flip-static"); place(c, s.rect); c.style.height = s.rect.height + "px"; book.appendChild(c); overlays.push(c); };
+  const turner = (front, back, rect, origin) => {
+    const t = document.createElement("div"); t.className = "turner"; place(t, rect);
+    const h = Math.max(front ? front.rect.height : 0, back ? back.rect.height : 0, rect.height);
+    t.style.height = h + "px"; t.style.transformOrigin = origin;
+    const f = document.createElement("div"); f.className = "face face-front"; if (front) f.appendChild(front.clone); else f.classList.add("face-plain");
+    const bk = document.createElement("div"); bk.className = "face face-back"; if (back) bk.appendChild(back.clone); else bk.classList.add("face-plain");
+    t.append(f, bk); book.appendChild(t); overlays.push(t); return t;
+  };
+  let t, frames, landing = null;
+  if (spread) {
+    landing = book.querySelector(dir > 0 ? ".leaf-left" : ".leaf-right");
+    if (landing) landing.style.visibility = "hidden";
+    if (dir > 0) {
+      staticCopy(before.left);
+      const rect = (before.right || after.right).rect;
+      t = turner(before.right, after.left, rect, "left center");
+      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-180deg)" }];
+    } else {
+      staticCopy(before.right);
+      const rect = (before.left || after.left).rect;
+      t = turner(before.left, after.right, rect, "right center");
+      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(180deg)" }];
+    }
+  } else {
+    if (dir > 0) {
+      t = turner(before.single, null, before.single.rect, "left center");
+      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-180deg)" }];
+    } else {
+      staticCopy(before.single);
+      t = turner(after.single, null, after.single.rect, "left center");
+      frames = [{ transform: "rotateY(-180deg)" }, { transform: "rotateY(0deg)" }];
+    }
+  }
+  flipping = true;
+  const anim = t.animate(frames, { duration: 640, easing: "cubic-bezier(.42,.05,.25,1)" });
+  const done = () => { overlays.forEach(o => o.remove()); if (landing) landing.style.visibility = ""; flipping = false; };
+  anim.onfinish = done; anim.oncancel = done;
+}
+
+/* ---------- gestures ---------- */
+let swipe = null, swallowClickUntil = 0;
+document.addEventListener("pointerdown", e => {
+  swipe = null;
+  if (ui.view !== "book" || !e.target.closest("#book") || e.target.closest(".stk,input,textarea,select,[contenteditable]")) return;
+  swipe = { x: e.clientX, y: e.clientY, t: Date.now() };
+});
+document.addEventListener("pointerup", e => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, dt = Date.now() - swipe.t; swipe = null;
+  if (Math.abs(dx) > 60 && Math.abs(dy) < Math.abs(dx) * 0.6 && dt < 900) {
+    swallowClickUntil = Date.now() + 400;   // a swipe that began on a button shouldn't also press it
+    flipTo(dx < 0 ? nextLoc(ui.loc) : prevLoc(ui.loc));
+  }
+});
+document.addEventListener("pointercancel", () => { swipe = null; });
+document.addEventListener("click", e => { if (Date.now() < swallowClickUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener("click", e => {
+  const f = e.target.closest("[data-flip]"); if (!f) return;
+  e.preventDefault(); e.stopPropagation();
+  flipTo(+f.dataset.flip > 0 ? nextLoc(ui.loc) : prevLoc(ui.loc));
+}, true);
+document.addEventListener("keydown", e => {
+  if (ui.view !== "book" || stk.sel || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); flipTo(nextLoc(ui.loc)); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); flipTo(prevLoc(ui.loc)); }
+});
+spreadMQ.addEventListener("change", () => { if (ui.view === "book") render(); });
+
+/* ---------- routing ---------- */
+const LEGACY = { today: () => "day/" + todayKey(), week: () => "week/" + mondayOf(todayKey()), journal: () => "index" };
+function routeFromHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) return { view: "book", route: "day/" + todayKey() };
+  if (h === "edit") return { view: "edit" };
+  if (h === "library") return { view: "library" };
+  if (LEGACY[h]) return { view: "book", route: LEGACY[h]() };
+  return { view: "book", route: h };
+}
+function followHash() {
+  const r = routeFromHash();
+  if (r.view !== "book") { if (ui.view !== r.view) { ui.view = r.view; render(); window.scrollTo(0, 0); } return; }
+  BOOK = bookPages();
+  const l = locOf(r.route);
+  if (ui.view === "book" && l === ui.loc) return;
+  jumpTo(r.route);
+}
+window.addEventListener("hashchange", followHash);
+
+function bookBoot() {
+  let fresh = true;
+  try { fresh = !sessionStorage.getItem("rituals.session"); sessionStorage.setItem("rituals.session", "1"); } catch (_) {}
+  // A fresh launch opens on today; a reload in the same session keeps your place.
+  if (fresh && /^#(day|week)\//.test(location.hash)) history.replaceState(null, "", "#today");
+  const r = routeFromHash();
+  BOOK = bookPages();
+  ui.view = r.view;
+  ui.loc = r.view === "book" ? Math.max(0, locOf(r.route)) : locOf("day/" + todayKey());
+  if (ui.loc < 0) ui.loc = 0;
+  ui.activeLoc = ui.loc;
+  render();
+}
+
+function stickerKey(d) {
+  if (d.kind === "day") return "day:" + d.key;
+  if (d.kind === "week") return "week:" + d.key;
+  if (d.kind === "page") return "page:" + d.id;
+  return "book:" + d.route;
+}
