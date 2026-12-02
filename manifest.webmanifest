@@ -2,7 +2,7 @@
   "name": "Rituals",
   "short_name": "Rituals",
   "description": "A bullet-journal page for morning and evening rituals.",
-  "start_url": "./#today",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
