@@ -236,23 +236,24 @@ function animateFlip(oldLoc, newLoc) {
       staticCopy(before.left);
       const rect = (before.right || after.right).rect;
       t = turner(before.right, after.left, rect, "left center");
-      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-180deg)" }];
+      frames = [{ transform: "translateZ(1px) rotateY(0deg)" }, { transform: "translateZ(1px) rotateY(-180deg)" }];
     } else {
       staticCopy(before.right);
       const rect = (before.left || after.left).rect;
       t = turner(before.left, after.right, rect, "right center");
-      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(180deg)" }];
+      frames = [{ transform: "translateZ(1px) rotateY(0deg)" }, { transform: "translateZ(1px) rotateY(180deg)" }];
     }
   } else {
     if (dir > 0) {
       t = turner(before.single, null, before.single.rect, "left center");
-      frames = [{ transform: "rotateY(0deg)" }, { transform: "rotateY(-180deg)" }];
+      frames = [{ transform: "translateZ(1px) rotateY(0deg)" }, { transform: "translateZ(1px) rotateY(-180deg)" }];
     } else {
       staticCopy(before.single);
       t = turner(after.single, null, after.single.rect, "left center");
-      frames = [{ transform: "rotateY(-180deg)" }, { transform: "rotateY(0deg)" }];
+      frames = [{ transform: "translateZ(1px) rotateY(-180deg)" }, { transform: "translateZ(1px) rotateY(0deg)" }];
     }
   }
+  // the turning page sits 1px in front of the page beneath, so the two never fight over the same plane at the hinge (iOS flicker)
   flipping = true;
   const anim = t.animate(frames, { duration: 640, easing: "cubic-bezier(.42,.05,.25,1)" });
   const done = () => { overlays.forEach(o => o.remove()); if (landing) landing.style.visibility = ""; flipping = false;
