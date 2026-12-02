@@ -196,8 +196,9 @@ function jumpTo(route, opts = {}) {
   ui.view = "book";
   flipTo(l, opts);
 }
+let flipQueued = null;
 function flipTo(newLoc, opts = {}) {
-  if (flipping) return;
+  if (flipping) { flipQueued = [newLoc, opts]; return; }   // run the latest request once this turn ends
   closeDrawer(); stk.sel = null;
   const wasBook = !bookEl().hidden && bookEl().children.length;
   const oldLoc = ui.loc;
@@ -254,7 +255,8 @@ function animateFlip(oldLoc, newLoc) {
   }
   flipping = true;
   const anim = t.animate(frames, { duration: 640, easing: "cubic-bezier(.42,.05,.25,1)" });
-  const done = () => { overlays.forEach(o => o.remove()); if (landing) landing.style.visibility = ""; flipping = false; };
+  const done = () => { overlays.forEach(o => o.remove()); if (landing) landing.style.visibility = ""; flipping = false;
+    if (flipQueued) { const [l, o] = flipQueued; flipQueued = null; if (l !== ui.loc) flipTo(l, { ...o, instant: true }); } };
   anim.onfinish = done; anim.oncancel = done;
 }
 
