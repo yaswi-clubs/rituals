@@ -204,46 +204,71 @@ function renderJournal() {
           i = j2; continue;
         }
         const first = it.pages[0].route;
-        out.push({ month: it.kind === "front" ? null : (it.date || "").slice(0, 7), first, last: it.pages[it.pages.length - 1].route, today: false,
+        const pg = it.kind === "page" ? pageById(it.id) : null, pk = pg ? periodKind(pg.period) : null;
+        const month = it.kind === "front" ? null : pk === "" ? "C" : pk === "year" ? "Y" + pg.period : (it.date || "").slice(0, 7);
+        out.push({ month, first, last: it.pages[it.pages.length - 1].route, today: false,
           html: `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>` + slot(it.key, it.title) });
       }
       // front pages belong with whatever is around them
-      let prev = null; for (const e of out) { if (e.month && /^\d{4}-\d{2}$/.test(e.month)) prev = e.month; else e.month = prev; }
+      let prev = null; for (const e of out) { if (e.month && /^\d{4}-\d{2}$/.test(e.month)) prev = e.month; else if (!e.month) e.month = prev; }
       return out;
     };
+    // Collections (pages with no date: lists, colouring, trackers for any time) get their own
+    // section after the front pages, whatever the length; they're reference pages you come back to.
+    const collSec = list => {
+      if (!list.length) return "";
+      const isOpen = open("coll", !(list.length > 6 && entries.length > IX_FOLD));
+      return `<li class="ix-sec ix-coll"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="coll" aria-expanded="${isOpen}">
+        <span class="ix-sum-t">Collections</span><span class="ix-sum-n">${list.length} ${list.length === 1 ? "page" : "pages"}, for any time</span><span class="idx-p"></span></summary>
+        ${isOpen ? `<ol class="idx idx-items">${list.map(e => e.html).join("")}</ol>` : ""}</details></li>`;
+    };
+    const open = (key, dflt) => ui.ixOpen && key in ui.ixOpen ? ui.ixOpen[key] : dflt;
+    const IX_HEAD = 12, IX_FOLD = 24;
     let entries = build(false);
-    const months = new Set(entries.map(e => e.month).filter(Boolean));
+    const coll = entries.filter(e => e.month === "C");
+    entries = entries.filter(e => e.month !== "C");
+    const lead = entries.findIndex(e => e.month);                 // front pages come first
+    const head = lead < 0 ? entries : entries.slice(0, lead);
+    const months = new Set(entries.map(e => e.month).filter(m => m && m[0] !== "Y"));
     // One phone screen holds about a dozen rows. Past that, month headings help you scan;
     // past two screens, months away from now fold away; across years, past years fold too.
-    const IX_HEAD = 12, IX_FOLD = 24;
-    if (entries.length <= IX_HEAD || months.size < 2) h += entries.map(e => e.html).join("");
+    if (entries.length <= IX_HEAD || months.size < 2) h += head.map(e => e.html).join("") + collSec(coll) + entries.slice(head.length).map(e => e.html).join("");
     else {
-      entries = build(true);
+      entries = build(true).filter(e => e.month !== "C");
       const fold = entries.length > IX_FOLD, cur = today.slice(0, 7), next = shiftMonth(cur, 1), curY = today.slice(0, 4);
-      const years = new Set(entries.map(e => (e.month || "").slice(0, 4)).filter(Boolean));
+      const yearOf = m => !m ? "" : m[0] === "Y" ? m.slice(1) : m.slice(0, 4);
+      const years = new Set(entries.map(e => yearOf(e.month)).filter(Boolean));
       const secs = [];
       for (const e of entries) { const last = secs[secs.length - 1]; if (last && last.month === e.month) last.rows.push(e); else secs.push({ month: e.month, rows: [e] }); }
-      const open = (key, dflt) => ui.ixOpen && key in ui.ixOpen ? ui.ixOpen[key] : dflt;
       const pages = rows => { const a = pno(rows[0].first), z = pno(rows[rows.length - 1].last); return a && z && a !== z ? `pp. ${a}–${z}` : a ? `p. ${a}` : ""; };
       const monthName = m => parseKey(m + "-01").toLocaleDateString("en-GB", years.size > 1 || m.slice(0, 4) !== curY ? { month: "long", year: "numeric" } : { month: "long" });
       const secHtml = sec => {
         if (!sec.month) return sec.rows.map(e => e.html).join("");
+        if (sec.month[0] === "Y") {
+          const y = sec.month.slice(1), k = "w" + y, isOpen = open(k, !fold || y === curY);
+          return `<li class="ix-sec ix-whole"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="${k}" aria-expanded="${isOpen}">
+            <span class="ix-sum-t">${y}, the whole year</span><span class="ix-sum-n">${sec.rows.length} ${sec.rows.length === 1 ? "page" : "pages"}</span><span class="idx-p">${pages(sec.rows)}</span></summary>
+            ${isOpen ? `<ol class="idx idx-items">${sec.rows.map(e => e.html).join("")}</ol>` : ""}</details></li>`;
+        }
         const k = "m" + sec.month, isNow = sec.month === cur || sec.rows.some(e => e.today);
         const isOpen = open(k, !fold || isNow || sec.month === next);
         return `<li class="ix-sec ${isNow ? "is-now" : ""}"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="${k}" aria-expanded="${isOpen}">
           <span class="ix-sum-t">${esc(monthName(sec.month))}${isNow ? ` <span class="todaytag">now</span>` : ""}</span><span class="ix-sum-n">${sec.rows.length} ${sec.rows.length === 1 ? "entry" : "entries"}</span><span class="idx-p">${pages(sec.rows)}</span></summary>
           ${isOpen ? `<ol class="idx idx-items">${sec.rows.map(e => e.html).join("")}</ol>` : ""}</details></li>`;
       };
+      // front pages, then Collections, then the dated sections
+      let x0 = 0; while (x0 < secs.length && !secs[x0].month) { h += secHtml(secs[x0]); x0++; }
+      h += collSec(coll);
       const firstDated = secs.findIndex(sec => sec.month), nowAt = secs.findIndex(sec => sec.month === cur || sec.rows.some(e => e.today));
       // fold whole years other than this one once the index is long and spans years
-      for (let x = 0; x < secs.length;) {
+      for (let x = x0; x < secs.length;) {
         if (fold && x === firstDated && nowAt - firstDated > 3) h += `<li class="ix-now"><button class="linkbtn" data-a="j-ixnow">Go to this month</button></li>`;
-        const y = (secs[x].month || "").slice(0, 4);
+        const y = yearOf(secs[x].month);
         if (!fold || years.size < 2 || !y || y === curY || y === next.slice(0, 4)) { h += secHtml(secs[x]); x++; continue; }
-        let z = x; while (z + 1 < secs.length && (secs[z + 1].month || "").slice(0, 4) === y) z++;
+        let z = x; while (z + 1 < secs.length && yearOf(secs[z + 1].month) === y) z++;
         const group = secs.slice(x, z + 1), rows = group.flatMap(g => g.rows), k = "y" + y, isOpen = open(k, false);
         h += `<li class="ix-sec ix-year"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="${k}" aria-expanded="${isOpen}">
-          <span class="ix-sum-t">${y}</span><span class="ix-sum-n">${group.length} ${group.length === 1 ? "month" : "months"}, ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</span><span class="idx-p">${pages(rows)}</span></summary>
+          <span class="ix-sum-t">${y}</span><span class="ix-sum-n">${(n => `${n} ${n === 1 ? "month" : "months"}`)(group.filter(g => g.month && g.month[0] !== "Y").length)}, ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</span><span class="idx-p">${pages(rows)}</span></summary>
           ${isOpen ? `<ol class="idx idx-items">${group.map(secHtml).join("")}</ol>` : ""}</details></li>`;
         x = z + 1;
       }
