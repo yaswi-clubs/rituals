@@ -5,7 +5,7 @@
    period: "" | "YYYY-MM-DD" (day) | "W:YYYY-MM-DD" (week, Monday) | "YYYY-MM" | "YYYY"
    ========================================================= */
 
-const COLLECTIONS = ["Planning", "Trackers", "Reflection", "Lists", "Travel"];
+const COLLECTIONS = ["Planning", "Trackers", "Reflection", "Lists", "Travel", "Hobbies"];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const MOOD_SCALE = [
   { v: 5, label: "bright", c: "#EDB24A" },
@@ -89,9 +89,9 @@ const TEMPLATES = [
     { k: "half", type: "checklist", tape: "marigold", label: "Half an hour", seed: ["A walk", "A bath", "Read something", "Call a friend"] },
     { k: "long", type: "checklist", tape: "lilac", label: "A whole afternoon", seed: ["Somewhere green", "Cook something slow", "A long nap"] }]),
   // Lists
-  T("books", "Lists", "Bookshelf", "Books to read and read, with a shelf that fills up.", "c-books", "", [
+  T("books", "Hobbies", "Bookshelf", "Books to read and read, with a shelf that fills up.", "c-books", "", [
     { k: "shelf", type: "shelf" }]),
-  T("watch", "Lists", "Watch list", "Films and series to watch, with ratings.", "c-star", "", [
+  T("watch", "Hobbies", "Watch list", "Films and series to watch, with ratings.", "c-star", "", [
     { k: "t", type: "table", cols: [{ k: "title", label: "Title", type: "text" }, { k: "kind", label: "Type", type: "select", opts: ["film", "series", "doc"] }, { k: "stars", label: "Rating", type: "stars" }] }]),
   T("meals", "Lists", "Meal plan", "The week's meals and the shopping list.", "c-strawberry", "week", [
     { k: "plan", type: "meals" },
@@ -130,6 +130,27 @@ const TEMPLATES = [
     { k: "felt", type: "rating", label: "How was today?" }]),
   T("visited", "Travel", "Places I've been", "Everywhere you've been, and how you'd rate it.", "mountain", "", [
     { k: "t", type: "table", cols: [{ k: "place", label: "Place", type: "text" }, { k: "when", label: "When", type: "text" }, { k: "stars", label: "Rating", type: "stars" }] }]),
+  // hobbies: a few shapes that fit most hobbies, rather than a page per hobby
+  T("project", "Hobbies", "Project tracker", "For anything you're making: materials, steps, and how far along it is.", "c-clip", "", [
+    { k: "what", type: "text", label: "What I'm making", ph: "a jumper, a shelf, a quilt…" },
+    { k: "by", type: "text", label: "Started, and done by", ph: "dates, if it helps" },
+    { k: "mat", type: "checklist", tape: "marigold", label: "Materials", seed: [] },
+    { k: "steps", type: "checklist", tape: "sage", label: "Steps", seed: [] },
+    { k: "sketch", type: "sketch", label: "Sketch or pattern", ph: "Draw here with the Pencil, or add a sticker" },
+    { k: "notes", type: "area", label: "Notes", rows: 3 }]),
+  T("practice", "Hobbies", "Practice log", "Music, a language, a sport: each session, how long, and what you worked on.", "clock", "", [
+    { k: "goal", type: "text", label: "Working towards", ph: "a piece, a level, a distance…" },
+    { k: "t", type: "table", cols: [{ k: "date", label: "Date", type: "text" }, { k: "mins", label: "Minutes", type: "text" }, { k: "what", label: "What I worked on", type: "text" }] },
+    { k: "next", type: "bullets", tape: "lilac", label: "Next time" }]),
+  T("recipe", "Hobbies", "Recipe card", "Ingredients to tick off, the method, and how it turned out.", "c-noodles", "", [
+    { k: "serves", type: "text", label: "Serves, and time", ph: "4 people, 40 minutes" },
+    { k: "ing", type: "checklist", tape: "marigold", label: "Ingredients", seed: [] },
+    { k: "method", type: "area", label: "Method", rows: 6 },
+    { k: "rate", type: "rating", label: "How it turned out" },
+    { k: "tweak", type: "text", label: "Next time", ph: "less salt, double the garlic…" }]),
+  T("garden", "Hobbies", "Garden planner", "What to sow, plant and harvest, month by month.", "c-seedling", "", [
+    { k: "buy", type: "checklist", tape: "sage", label: "Seeds and plants to get", seed: [] },
+    { k: "m", type: "months", fixed: true }]),
 ];
 const TPL = Object.fromEntries(TEMPLATES.map(t => [t.id, t]));
 
