@@ -226,6 +226,19 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+.rl-people{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin:8px 0}
+.rl-person{display:grid; grid-template-columns:36px 1fr; grid-template-rows:auto auto; column-gap:8px; text-align:left; align-items:center; border:1.5px solid var(--rule); background:transparent; color:var(--ink); border-radius:14px 11px 15px 12px; padding:10px; font:inherit}
+.rl-person[aria-pressed="true"]{border-color:var(--ink); background:var(--hi)}
+.rl-ico{grid-row:1 / span 2; width:34px; height:34px} .rl-ico svg{width:34px; height:34px; display:block}
+.rl-name{font-weight:700; font-size:15px} .rl-line{font-size:12.5px; color:var(--pencil); line-height:1.3}
+.rl-goals{display:flex; flex-wrap:wrap; gap:6px; margin:8px 0}
+.rl-goals .stk-chip[aria-current="true"]{background:var(--ink); color:var(--paper); border-color:var(--ink)}
+.rl-list{list-style:none; padding:0; margin:10px 0 0}
+.rl-item{display:grid; grid-template-columns:44px 64px 1fr; align-items:start; padding:6px 0; border-bottom:1px solid var(--divider)}
+.rl-item .bullet{height:44px}
+.rl-t{font-size:15px; padding-top:11px} .rl-t small{display:block; font-size:11.5px; color:var(--pencil)}
+.rl-what{padding-top:10px; font-size:15.5px} .rl-what small{display:block; font-size:12.5px; color:var(--pencil); margin-top:2px}
+.rl-item.is-mine .rl-what{opacity:.65}
 .inkundo{position:fixed; right:14px; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); z-index:8; min-height:40px; padding:0 16px; border-radius:999px; border:1.5px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-weight:700; box-shadow:0 4px 14px rgba(20,30,60,.16)}
 .inkundo[hidden]{display:none}
 @media print{.inkundo{display:none}}
@@ -876,6 +889,7 @@ body.drawing .leaf-settings{display:none}
 <script src="look.js"></script>
 <script src="bin.js"></script>
 <script src="textcolour.js"></script>
+<script src="ritual-library.js"></script>
 <script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
