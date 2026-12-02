@@ -226,6 +226,82 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+/* ---------- cover designs ---------- */
+.cover-face.cv{width:100%; box-sizing:border-box; container-type:inline-size; --blind:color-mix(in srgb, var(--cover) 70%, #000); justify-content:center; padding:0; overflow:visible; isolation:isolate}
+.cv .cv-defs{position:absolute; width:0; height:0}
+.cv-hinge{position:absolute; top:0; bottom:0; left:5.5%; width:1.4%; background:linear-gradient(90deg, rgba(0,0,0,.24), rgba(255,255,255,.07) 60%, transparent); pointer-events:none}
+.cv-art{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
+.cv .foil-text{background:var(--foil-grad); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 1px 0 rgba(0,0,0,.4)) drop-shadow(0 -.5px 0 rgba(255,255,255,.12))}
+.cv.is-blind .foil-text{background:none; color:var(--blind); filter:none; text-shadow:0 1px 0 rgba(255,255,255,.17), 0 -1px 0 rgba(0,0,0,.35)}
+.cv-rule{display:block; height:1.5px; background:var(--foil-grad)} .cv.is-blind .cv-rule{background:var(--blind); box-shadow:0 1px 0 rgba(255,255,255,.15)}
+.cv-emblem{color:var(--foil-solid); filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))} .cv.is-blind .cv-emblem{color:var(--blind); filter:drop-shadow(0 1px 0 rgba(255,255,255,.15))}
+.cv-emblem svg{width:100%; height:100%; display:block} .cv-emblem svg *{stroke:currentColor}
+.cv-title,.cv-sub{margin:0}
+/* foil stamped */
+.cv-frame{position:absolute; inset:5.5% 15% 5.5% 11%; border:1.5px solid var(--foil-solid); pointer-events:none}
+.cv.is-blind .cv-frame{border-color:var(--blind); box-shadow:0 1px 0 rgba(255,255,255,.12), inset 0 1px 0 rgba(255,255,255,.1)}
+.cv-frame-in{position:absolute; inset:1.6cqw; border:.6px solid var(--foil-solid); opacity:.8} .cv.is-blind .cv-frame-in{border-color:var(--blind)}
+.cv-corner{position:absolute; width:9cqw; height:9cqw}
+.cv-corner.tl{top:1.6cqw; left:1.6cqw} .cv-corner.tr{top:1.6cqw; right:1.6cqw; transform:scaleX(-1)} .cv-corner.bl{bottom:1.6cqw; left:1.6cqw; transform:scaleY(-1)} .cv-corner.br{bottom:1.6cqw; right:1.6cqw; transform:scale(-1)}
+.cv-foil .cv-type{position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:3cqw; margin:0 4% 6cqw 0; text-align:center; padding:0 16cqw}
+.cv-foil .cv-emblem{width:17cqw; height:17cqw; margin-bottom:2cqw}
+.cv-foil .cv-title{font-family:"Young Serif", "Iowan Old Style", Georgia, serif; font-weight:400; font-size:12.5cqw; line-height:1.05}
+.cv-foil .cv-rule{width:12cqw}
+.cv-foil .cv-sub{font-family:"Young Serif", Georgia, serif; font-size:3.6cqw; letter-spacing:.38em; padding-left:.38em}
+/* paper label */
+.cv-tag{position:relative; z-index:1; width:62cqw; margin:0 0 16cqw 4%; background:#F7F1E3; color:#22305E; padding:6cqw 6cqw 5cqw; border-radius:1.6cqw;
+  background-image:var(--grain); box-shadow:0 1px 1px rgba(0,0,0,.28), 0 8px 16px -8px rgba(0,0,0,.45); outline:1px solid rgba(34,48,94,.55); outline-offset:-2cqw}
+.cv-tag .cv-title{font-family:var(--font); font-size:9.5cqw; line-height:1.1; text-align:center; margin-bottom:4cqw; overflow-wrap:anywhere}
+.cv-line{display:flex; align-items:baseline; gap:2cqw; margin:0; padding:2.4cqw 0 .6cqw; border-bottom:1px solid rgba(34,48,94,.3); font-family:var(--font); font-size:4.2cqw; min-height:7cqw}
+.cv-line small{font-size:3cqw; color:#6C7491; white-space:nowrap}
+/* night sky */
+.cover-face.cv-night{background-color:color-mix(in srgb, var(--cover) 52%, #060A1C) !important; background-image:linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--cover) 36%, #000) 100%) !important}
+.cv-night .cv-type{position:absolute; left:10%; right:6%; bottom:20%; z-index:1; text-align:center}
+.cv-night .cv-title{font-family:"Cormorant Garamond", "Iowan Old Style", Georgia, serif; font-style:italic; font-weight:600; font-size:15cqw; line-height:1}
+.cv-night .cv-sub{font-family:"Cormorant Garamond", Georgia, serif; font-style:italic; font-size:4.6cqw; letter-spacing:.3em; margin-top:2cqw}
+/* botanical */
+.cv-svgtitle{font-family:"Young Serif", "Iowan Old Style", Georgia, serif; font-size:30px; filter:drop-shadow(0 1px 0 rgba(0,0,0,.4))}
+.cv-svgsub{font-family:"Young Serif", Georgia, serif; font-size:10px; letter-spacing:.38em; filter:drop-shadow(0 1px 0 rgba(0,0,0,.4))}
+.cv-botanical .cv-art{left:2%}
+/* scrapbook */
+.cover-face.cv-scrapbook{background-image:var(--grain), repeating-linear-gradient(83deg, rgba(255,255,255,.035) 0 2px, transparent 2px 7px), radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--cover) 82%, #fff), transparent 70%) !important}
+.cv-scrap{position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none}
+.cv-washi{position:absolute; height:7.5cqw; width:46cqw; opacity:.88; clip-path:polygon(1.5% 0, 98.5% 0, 100% 22%, 98.5% 48%, 100% 74%, 98.5% 100%, 1.5% 100%, 0 76%, 1.5% 50%, 0 24%); box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.cv-washi.w1{top:6%; left:-4%; transform:rotate(-28deg); background:repeating-linear-gradient(90deg, #F2A7A0 0 6px, #F7C9C3 6px 12px)}
+.cv-washi.w2{top:20%; right:-10%; transform:rotate(14deg); background:radial-gradient(circle, rgba(255,255,255,.8) 1.6px, transparent 2px) 0 0/9px 9px, #A9C8E8}
+.cv-washi.w3{bottom:13%; left:22%; transform:rotate(-6deg); width:40cqw; background:repeating-linear-gradient(45deg, #EDB24A 0 5px, #F3CF83 5px 10px)}
+.cv-stk{position:absolute; width:23cqw; height:23cqw; filter:drop-shadow(0 1.5px 1.5px rgba(0,0,0,.3))} .cv-stk svg{width:100%; height:100%; display:block}
+.cv-stk.s1{top:29%; left:13%; transform:rotate(-9deg)} .cv-stk.s2{top:9%; right:17%; transform:rotate(10deg); width:19cqw; height:19cqw} .cv-stk.s3{bottom:22%; right:17%; transform:rotate(6deg)}
+.cv-dymo{position:absolute; top:47%; left:52%; transform:translate(-50%, -50%) rotate(-3deg); background:linear-gradient(180deg, #2A2B31, #17181C); padding:2.6cqw 4.2cqw; border-radius:1cqw; box-shadow:0 2px 3px rgba(0,0,0,.35); max-width:80cqw}
+.cv-dymo .cv-title{font-family:"Jost", "Avenir Next", system-ui, sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:.2em; font-size:6.2cqw; color:#F3F4F6; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-shadow:0 1px 0 rgba(0,0,0,.7), 0 -1px 0 rgba(255,255,255,.28)}
+.cv-tape-sub{position:absolute; top:58%; left:50%; transform:translateX(-12%) rotate(4deg); margin:0; background:rgba(243,233,207,.94); padding:1.4cqw 5cqw; font-family:var(--font); font-size:4.8cqw; color:#3C3A36;
+  clip-path:polygon(2% 0, 98% 0, 100% 30%, 98% 60%, 100% 100%, 2% 100%, 0 70%, 2% 40%, 0 10%)}
+/* minimal */
+.cv-min{position:absolute; inset:0; padding:11cqw 10cqw 13cqw 16cqw; display:flex; flex-direction:column; justify-content:space-between; z-index:1}
+.cv-min-head{display:flex; justify-content:space-between; align-items:flex-start; padding-right:6cqw}
+.cv-min .cv-sub{margin-left:auto; font-family:"Jost", "Avenir Next", system-ui, sans-serif; font-weight:500; font-size:3.4cqw; letter-spacing:.32em}
+.cv-min .cv-emblem{width:11cqw; height:11cqw}
+.cv-min-foot{display:flex; flex-direction:column; gap:3.4cqw}
+.cv-min .cv-rule{width:16cqw}
+.cv-min .cv-title{font-family:"Jost", "Avenir Next", system-ui, sans-serif; font-weight:500; font-size:9cqw; letter-spacing:.06em; line-height:1.1; overflow-wrap:anywhere}
+/* ribbon bookmark hanging below the book */
+.cv-ribbon{position:absolute; bottom:-6.5cqw; left:66%; width:4.4cqw; height:12cqw; z-index:-1; background:linear-gradient(90deg, color-mix(in srgb, var(--ribbon) 78%, #000), var(--ribbon) 50%, color-mix(in srgb, var(--ribbon) 85%, #000));
+  clip-path:polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)}
+/* the whole cover opens the journal */
+.cv .cover-open{position:absolute; inset:0; margin:0; min-height:0; padding:0; border:0; border-radius:inherit; background:transparent; z-index:2; cursor:pointer}
+.cv .cover-open:focus-visible{outline:2px solid #fff; outline-offset:-6px}
+.cv-hint{position:absolute; left:0; right:0; bottom:2.2%; text-align:center; font-size:12.5px; letter-spacing:.04em; color:rgba(255,255,255,.62); pointer-events:none; z-index:1}
+.cv .cover-custom{top:14px; bottom:auto; left:12%; right:auto; transform:none; z-index:3; font-size:13px}
+.cover-band{z-index:1} .cv .cover-band{right:7%; width:3.6cqw}
+/* previews in Settings */
+.coverprev .cover-face.cv,.cv-thumb .cover-face.cv{min-height:0; aspect-ratio:3/4.1; padding:0; overflow:hidden}
+.cv-picker{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:10px; margin:6px 0 4px}
+.cv-pick{display:flex; flex-direction:column; gap:6px; align-items:stretch; border:0; background:transparent; padding:4px; border-radius:12px; color:var(--ink); font:inherit; font-size:13px; text-align:center}
+.cv-pick[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.cv-thumb{display:block; border-radius:3px 8px 8px 3px; overflow:hidden; box-shadow:2px 2px 0 var(--edge1), 0 8px 14px -8px rgba(10,16,40,.45)}
+.cv-thumb .cover-band{width:5px; right:10%}
+
 .rl-people{display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin:8px 0}
 .rl-person{display:grid; grid-template-columns:36px 1fr; grid-template-rows:auto auto; column-gap:8px; text-align:left; align-items:center; border:1.5px solid var(--rule); background:transparent; color:var(--ink); border-radius:14px 11px 15px 12px; padding:10px; font:inherit}
 .rl-person[aria-pressed="true"]{border-color:var(--ink); background:var(--hi)}
@@ -888,6 +964,7 @@ body.drawing .leaf-settings{display:none}
 <script src="colouring.js"></script>
 <script src="draw.js"></script>
 <script src="look.js"></script>
+<script src="cover-designs.js"></script>
 <script src="bin.js"></script>
 <script src="textcolour.js"></script>
 <script src="ritual-library.js"></script>
