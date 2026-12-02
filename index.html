@@ -682,6 +682,9 @@ body{background:var(--desk)}
 .face-back::after{background:linear-gradient(270deg, rgba(10,16,40,.28), rgba(10,16,40,0) 55%)}
 @keyframes pageshade{0%{opacity:0} 50%{opacity:1} 100%{opacity:.1}}
 .flip-static{position:absolute !important; z-index:19; margin:0; pointer-events:none}
+/* iOS: keep resting pages on their own layer so Safari doesn't rebuild layers as a turn starts and ends */
+.book .leaf{transform:translateZ(0); -webkit-backface-visibility:hidden; backface-visibility:hidden}
+.face > .leaf{transform:none}
 .daynav .linkbtn{text-decoration-style:wavy}
 
 /* ===== doodling ===== */
