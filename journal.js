@@ -169,7 +169,7 @@ function renderJournal() {
   const iconFor = it => it.kind === "front" ? icon(it.icon) : it.kind === "week" ? icon("sun") : it.kind === "day" ? icon("c-sun") : icon((TPL[it.tpl] || {}).icon);
   const groupFor = it => it.kind === "front" ? "front" : (it.kind === "week" || it.kind === "day") ? "rituals" : ((TPL[it.tpl] || {}).group || "").toLowerCase();
   let h = `<header class="jhead"><h1 class="brush">Index</h1>
-      <span class="jhead-btns"><a class="linkbtn" href="#edit">settings</a><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
+      <span class="jhead-btns"><a class="linkbtn" href="#edit">Journal settings</a><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
     <div class="squiggle" aria-hidden="true"></div>
     <ul class="idx idx-front"><li><a class="idx-row" href="#cover"><span class="idx-ico">${icon("book")}</span><span class="idx-t">Cover<span class="idx-sub">design it in settings</span></span><span class="idx-p"></span></a></li></ul>`;
   if (arranging) h += `<p class="small muted">Drag the handle or use the arrows. Every page can move, including today's. The book, its page numbers and page turns follow this order.</p>`;
@@ -401,6 +401,8 @@ function renderPageSheet() {
   else if (p) h += `<button class="btn quiet danger" data-a="j-deldo" data-p="${p.id}">Delete this page</button><p class="small muted">It goes to Recently deleted at the bottom of the Index, with its stickers and drawings, for ${binDays()} days.</p>`;
   else h += `<button class="btn quiet" data-ps="remove">Remove from the journal</button><p class="small muted">Its ${kindName === "ritual page" ? "ticks and notes" : "contents"} are kept. Put it back from the bottom of the Index.</p>`;
   h += `</section>`;
+  // the whole journal's settings live one step further, in the same place you already reach for
+  h += `<section class="ps-sec ps-journal"><a class="ps-jset" href="#edit"><span class="ps-jset-t">Journal settings</span><span class="small muted">Look, cover, rituals and backups</span><span class="ps-jset-go" aria-hidden="true">›</span></a></section>`;
   el.innerHTML = h; el.hidden = false;
 }
 function closePageSheet() { ui.psheet = null; ui.psMove = false; ui.psUndo = null; ui.pdel = false; ui.ppPage = null; renderPageSheet(); }
