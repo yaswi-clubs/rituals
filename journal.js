@@ -205,7 +205,8 @@ function renderJournal() {
         }
         const first = it.pages[0].route;
         const pg = it.kind === "page" ? pageById(it.id) : null, pk = pg ? periodKind(pg.period) : null;
-        const month = it.kind === "front" ? null : pk === "" ? "C" : pk === "year" ? "Y" + pg.period : (it.date || "").slice(0, 7);
+        const month = it.kind === "front" ? null : pk === "" ? "C" : pk === "year" ? "Y" + pg.period
+          : (it.kind === "week" || pk === "week") ? addDays(it.date, 3).slice(0, 7) : (it.date || "").slice(0, 7);
         out.push({ month, first, last: it.pages[it.pages.length - 1].route, today: false,
           html: `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>` + slot(it.key, it.title) });
       }
@@ -239,8 +240,12 @@ function renderJournal() {
       const yearOf = m => !m ? "" : m[0] === "Y" ? m.slice(1) : m.slice(0, 4);
       const years = new Set(entries.map(e => yearOf(e.month)).filter(Boolean));
       const secs = [];
-      for (const e of entries) { const last = secs[secs.length - 1]; if (last && last.month === e.month) last.rows.push(e); else secs.push({ month: e.month, rows: [e] }); }
-      const pages = rows => { const a = pno(rows[0].first), z = pno(rows[rows.length - 1].last); return a && z && a !== z ? `pp. ${a}–${z}` : a ? `p. ${a}` : ""; };
+      const byMonth = new Map(), loose = [];
+      for (const e of entries) { if (!e.month) { loose.push(e); continue; } if (!byMonth.has(e.month)) byMonth.set(e.month, []); byMonth.get(e.month).push(e); }
+      const sortKey = m => m[0] === "Y" ? m.slice(1) + "-00" : m;
+      if (loose.length) secs.push({ month: null, rows: loose });
+      for (const m of [...byMonth.keys()].sort((a, b) => sortKey(a).localeCompare(sortKey(b)))) secs.push({ month: m, rows: byMonth.get(m) });
+      const pages = rows => { const ns = rows.flatMap(e => [pno(e.first), pno(e.last)]).filter(Boolean); if (!ns.length) return ""; const a = Math.min(...ns), z = Math.max(...ns); return a !== z ? `pp. ${a}–${z}` : `p. ${a}`; };
       const monthName = m => parseKey(m + "-01").toLocaleDateString("en-GB", years.size > 1 || m.slice(0, 4) !== curY ? { month: "long", year: "numeric" } : { month: "long" });
       const secHtml = sec => {
         if (!sec.month) return sec.rows.map(e => e.html).join("");
@@ -421,7 +426,7 @@ document.addEventListener("click", e => {
 function blockShell(p, b) {
   const head = b.label ? (b.tape ? `<div class="sechead"><h2 class="tape ${({ sage: "tasks", marigold: "morning", lilac: "evening" })[b.tape]}">${esc(b.label)}</h2></div>`
                                   : `<h3 class="plabel">${esc(b.label)}</h3>`) : "";
-  return `<section class="blk blk-${b.type}">${head}${(BLOCKS[b.type] || (() => ""))(p, b)}</section>`;
+  return `<section class="blk blk-${b.type}" data-anc="b:${b.k}">${head}${(BLOCKS[b.type] || (() => ""))(p, b)}</section>`;
 }
 
 /* ---------- blocks ---------- */

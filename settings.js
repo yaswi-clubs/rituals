@@ -84,6 +84,10 @@ function appearanceScreen() {
     <h3 class="set-h">Ticks</h3>
     <div class="field"><span>Tick in a</span><div class="seg" role="group" aria-label="Tick style">
       ${[["circle", "Circle"], ["box", "Box"]].map(([v, l]) => `<button data-a="tickstyle" data-v="${v}" aria-pressed="${tickShape() === v}">${l}</button>`).join("")}</div></div>
+    <h3 class="set-h">Apple Pencil</h3>
+    <div class="field"><span>Write with the Pencil without tapping Draw</span><div class="seg" role="group" aria-label="Pencil writes on the page">
+      ${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-a="pencilwrites" data-v="${v}" aria-pressed="${(S.settings.pencilWrites !== 0) === !!v}">${l}</button>`).join("")}</div>
+      <small class="muted">On blank paper the Pencil writes. On a tick, a button or a text box it taps and types as usual. Fingers scroll and turn pages.</small></div>
     <h3 class="set-h">Night</h3>
     <div class="field"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
       ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>

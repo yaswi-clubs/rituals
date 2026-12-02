@@ -50,9 +50,9 @@ function mountInkIn(leaf, key) {
   svg.setAttribute("aria-hidden", "true");
   svg.innerHTML = `<g class="ink-done">${(S.ink[key] || []).map(strokeEl).join("")}</g><g class="ink-live"></g>`;
   body.appendChild(svg);
-  sizeInk(svg, body);
+  sizeInk(svg, body); applyAnchors(svg);
   if ("ResizeObserver" in window) {
-    const ro = new ResizeObserver(() => sizeInk(svg, body)); ro.observe(body); inkObservers.set(svg, ro);
+    const ro = new ResizeObserver(() => { sizeInk(svg, body); applyAnchors(svg); }); ro.observe(body); inkObservers.set(svg, ro);
   }
   setInkTouch(svg);
 }
@@ -64,6 +64,61 @@ function sizeInk(svg, body) {
 function setInkTouch(svg) { svg.style.touchAction = drw.on ? (S.settings.pencilOnly ? "pan-y pinch-zoom" : "none") : ""; }
 function refreshInk() { document.querySelectorAll("#book .leaf[data-loc]").forEach(leaf => mountInkIn(leaf, stickerKey(BOOK[+leaf.dataset.loc]))); }
 
+/* ---------- handwriting that stays with what it's next to ----------
+   Each stroke remembers the nearest part of the page at or above it (a ritual, a task, a section,
+   a block on a journal page): st.a is that part's id, st.ay where its top was when you wrote.
+   When the page reflows, the stroke moves by however far that part has moved. If the part isn't
+   on the page (a ritual skipped that day), the stroke is hidden but kept. */
+const inkDy = new WeakMap();   // stroke -> current shift in page units; null when hidden
+function anchorTops(svg) {
+  const body = svg.parentElement, r = svg.getBoundingClientRect(), k = 1000 / (r.width || 1), m = new Map();
+  body.querySelectorAll("[data-anc]").forEach(el => { if (!el.getClientRects().length || m.has(el.dataset.anc)) return; m.set(el.dataset.anc, (el.getBoundingClientRect().top - r.top) * k); });
+  return m;
+}
+function applyAnchors(svg) {
+  const list = S.ink[svg.dataset.key] || []; if (!list.some(st => st.a)) { list.forEach(st => inkDy.set(st, 0)); return; }
+  const tops = anchorTops(svg);
+  svg.querySelectorAll(".ink-done [data-si]").forEach(el => {
+    const st = list[+el.dataset.si]; if (!st) return;
+    const dy = !st.a ? 0 : tops.has(st.a) ? tops.get(st.a) - st.ay : null;
+    inkDy.set(st, dy);
+    el.style.display = dy === null ? "none" : "";
+    if (dy) el.setAttribute("transform", `translate(0 ${dy.toFixed(1)})`); else el.removeAttribute("transform");
+  });
+}
+function anchorFor(svg, st) {
+  let top = Infinity; for (let j = 1; j < st.p.length; j += 3) if (st.p[j] < top) top = st.p[j];
+  let best = null, bt = -Infinity;
+  for (const [id, t] of anchorTops(svg)) if (t <= top + 6 && t >= bt) { best = id; bt = t; }
+  return best ? { a: best, ay: Math.round(bt * 10) / 10 } : null;
+}
+
+/* ---------- Apple Pencil writes without tapping Draw ---------- */
+const pencilWrites = () => S.settings.pencilWrites !== 0;
+// Text boxes belong to Scribble (handwriting becomes typing); stickers move with the Pencil as with a finger.
+const NOT_PAPER = "input,textarea,select,[contenteditable],.stk";
+const TAPPABLE = "button,a,label,summary,[data-a],[data-flip],[role=switch]";
+function pencilTarget(e) {
+  if (drw.on || !pencilWrites() || ui.view !== "book" || !e.target.closest) return null;
+  const leaf = e.target.closest("#book .leaf[data-loc]"); if (!leaf || e.target.closest(NOT_PAPER)) return null;
+  return leaf.querySelector(".ink-layer");
+}
+// Safari: stop a Pencil stroke from scrolling the page. That also stops Safari's own click,
+// so a Pencil tap on a button is passed on by hand (see endStroke). Fingers and text boxes are untouched.
+let stylusPrevented = false;
+document.addEventListener("touchstart", e => {
+  if (![...e.changedTouches].some(t => t.touchType === "stylus")) return;
+  if (pencilTarget(e)) { e.preventDefault(); stylusPrevented = true; }
+}, { passive: false });
+let inkUndoT = 0;
+function showInkUndo() {
+  let b = document.getElementById("inkundo");
+  if (!b) { b = document.createElement("button"); b.id = "inkundo"; b.className = "inkundo"; b.textContent = "Undo"; b.setAttribute("aria-label", "Undo the last stroke");
+    b.addEventListener("click", e => { e.stopPropagation(); undoInk(); const k = lastInkKey && drw.undo[lastInkKey]; if (!k || !k.length) b.hidden = true; });
+    document.body.appendChild(b); }
+  b.hidden = false; clearTimeout(inkUndoT); inkUndoT = setTimeout(() => { b.hidden = true; }, 5000);
+}
+
 /* ---------- drawing ---------- */
 let live = null;
 function toUnits(svg, e) {
@@ -71,25 +126,28 @@ function toUnits(svg, e) {
   return [Math.round((e.clientX - r.left) * k), Math.round((e.clientY - r.top) * k)];
 }
 document.addEventListener("pointerdown", e => {
-  if (!drw.on) return;
-  const svg = e.target.closest && e.target.closest(".ink-layer"); if (!svg) return;
-  if (e.pointerType === "pen" && !S.settings.pencilOnly) {
+  let svg = null, auto = false;
+  if (drw.on) svg = e.target.closest && e.target.closest(".ink-layer");
+  else if (e.pointerType === "pen") { svg = pencilTarget(e); auto = !!svg; }
+  if (!svg) return;
+  if (!auto && e.pointerType === "pen" && !S.settings.pencilOnly) {
     S.settings.pencilOnly = 1; save(); document.querySelectorAll(".ink-layer").forEach(setInkTouch); renderToolbar();
     toast("Apple Pencil found. The Pencil draws and fingers scroll; change it in the pen bar.");
   }
   if (S.settings.pencilOnly && e.pointerType === "touch") return;   // let fingers scroll
-  e.preventDefault();
-  try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+  if (!auto) { e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
   const key = svg.dataset.key, [x, y] = toUnits(svg, e);
-  if (drw.tool === "eraser") { live = { svg, key, erase: true, before: inkList(key).slice(), changed: false, last: [x, y] }; eraseAt(x, y); eraseShow(svg, x, y); paintErase(); return; }
+  if (drw.tool === "eraser" && !auto) { live = { svg, key, erase: true, before: inkList(key).slice(), changed: false, last: [x, y] }; eraseAt(x, y); eraseShow(svg, x, y); paintErase(); return; }
   const real = e.pointerType === "pen" && e.pressure > 0;
-  live = { svg, key, st: { t: drw.tool, c: drw.colour, s: drw.size, p: [x, y, Math.round((real ? e.pressure : 0.5) * 100)], real } };
-  live.el = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  svg.querySelector(".ink-live").appendChild(live.el);
-  drawLive();
+  const tool = drw.tool === "eraser" ? "pen" : drw.tool;
+  live = { svg, key, auto, st: { t: tool, c: drw.colour, s: drw.tool === "eraser" ? 1 : drw.size, p: [x, y, Math.round((real ? e.pressure : 0.5) * 100)], real } };
+  // Pencil on its own: wait a moment to see whether this is a tap or a stroke
+  if (auto) { live.pending = true; live.pid = e.pointerId; live.cx = e.clientX; live.cy = e.clientY; live.target = e.target; live.prevented = stylusPrevented; stylusPrevented = false; return; }
+  startLive();
 }, { passive: false });
 document.addEventListener("pointermove", e => {
   if (!live) return;
+  if (live.pending) { if (Math.hypot(e.clientX - live.cx, e.clientY - live.cy) < 5) return; startLive(); }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of (evs.length ? evs : [e])) {
     const [x, y] = toUnits(live.svg, ev);
@@ -105,23 +163,39 @@ document.addEventListener("pointermove", e => {
   if (live.erase) { paintErase(); return; }
   if (!live.raf) live.raf = requestAnimationFrame(() => { live && (live.raf = 0, drawLive()); });
 });
+function startLive() {
+  live.pending = false;
+  if (live.pid != null) try { live.svg.setPointerCapture(live.pid); } catch (_) {}
+  live.el = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  live.svg.querySelector(".ink-live").appendChild(live.el);
+  drawLive();
+}
 function drawLive() {
   const T = TOOLS[live.st.t];
   live.el.setAttribute("d", strokePath(live.st)); live.el.setAttribute("fill", live.st.c); live.el.setAttribute("fill-opacity", T.o);
   if (live.st.t === "highlighter") live.el.style.mixBlendMode = "multiply";
 }
-function endStroke() {
+function endStroke(e) {
   if (!live) return;
   const l = live; live = null;
+  if (l.pending && e && e.type === "pointercancel") return;
   if (l.erase) {
     if (l.raf) cancelAnimationFrame(l.raf);
     if (l.changed) { save(); pushUndo(l.key, { type: "replace", before: l.before }); }
     rerenderInk(l.svg); return;
   }
+  if (l.pending) {
+    // a Pencil tap: press what's under it, or on blank paper leave a dot
+    const tap = l.target && l.target.closest && l.target.closest(TAPPABLE);
+    if (tap) { if (l.prevented) tap.click(); return; }
+    l.el = null;
+  } else if (l.auto && typeof swallowClickUntil !== "undefined") swallowClickUntil = Date.now() + 150;   // a stroke over a button isn't a press
   if (l.st.p.length >= 3) {
     if (!l.st.real) delete l.st.real;
+    const anc = anchorFor(l.svg, l.st); if (anc) Object.assign(l.st, anc);
     const list = inkList(l.key); list.push(l.st); pushUndo(l.key, { type: "add", item: l.st });
     save();
+    if (l.auto) showInkUndo();
   }
   rerenderInk(l.svg);
 }
@@ -157,8 +231,11 @@ function densifyNear(p, x, y, reach, step) {
 }
 function eraseAt(x, y) {
   const list = inkList(live.key), R = eraserR(), whole = eraseMode() === "whole";
+  const X = x, Y = y;
   for (let i = list.length - 1; i >= 0; i--) {
-    const st = list[i], pad = R + halfW(st), b = bboxOf(st);
+    const st = list[i], dy = inkDy.has(st) ? inkDy.get(st) : 0; if (dy === null) continue;   // hidden: its part isn't on the page
+    const x = X, y = Y - dy;   // compare in the stroke's own coordinates
+    const pad = R + halfW(st), b = bboxOf(st);
     if (x < b[0] - pad || x > b[2] + pad || y < b[1] - pad || y > b[3] + pad) continue;
     if (whole) {
       const p = st.p; for (let j = 0; j < p.length; j += 3) if (Math.hypot(p[j] - x, p[j + 1] - y) < pad) { list.splice(i, 1); live.changed = true; break; }
@@ -174,7 +251,7 @@ function eraseAt(x, y) {
     }
     if (run.length) parts.push(run);
     if (!any) continue;
-    const keep = parts.filter(r => r.length >= 6 || (r.length === 3 && st.p.length === 3)).map(r => { const n = { ...st, p: r }; return n; });
+    const keep = parts.filter(r => r.length >= 6 || (r.length === 3 && st.p.length === 3)).map(r => { const n = { ...st, p: r }; inkDy.set(n, dy); return n; });
     list.splice(i, 1, ...keep); live.changed = true;
   }
 }
@@ -196,7 +273,7 @@ document.addEventListener("pointermove", e => {
   if (!svg) { eraseHide(); return; }
   const [x, y] = toUnits(svg, e); eraseShow(svg, x, y);
 });
-function rerenderInk(svg) { const key = svg.dataset.key; svg.querySelector(".ink-done").innerHTML = (S.ink[key] || []).map(strokeEl).join(""); svg.querySelector(".ink-live").innerHTML = ""; }
+function rerenderInk(svg) { const key = svg.dataset.key; svg.querySelector(".ink-done").innerHTML = (S.ink[key] || []).map(strokeEl).join(""); svg.querySelector(".ink-live").innerHTML = ""; applyAnchors(svg); }
 
 /* ---------- undo (this session) ---------- */
 let lastInkKey = null;

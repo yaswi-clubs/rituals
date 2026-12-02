@@ -264,6 +264,7 @@ function animateFlip(oldLoc, newLoc) {
 let swipe = null, swallowClickUntil = 0;
 document.addEventListener("pointerdown", e => {
   swipe = null;
+  if (typeof live !== "undefined" && live) return;   // the Pencil is writing, not turning
   if (ui.view !== "book" || !e.target.closest("#book") || e.target.closest(".stk,input,textarea,select,[contenteditable]")) return;
   if (drw.on && !(S.settings.pencilOnly && e.pointerType === "touch")) return;   // drawing, not turning
   swipe = { x: e.clientX, y: e.clientY, t: Date.now() };

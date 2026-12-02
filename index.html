@@ -226,6 +226,9 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+.inkundo{position:fixed; right:14px; bottom:calc(var(--tabbar) + 14px + env(safe-area-inset-bottom)); z-index:8; min-height:40px; padding:0 16px; border-radius:999px; border:1.5px solid var(--ink); background:var(--paper); color:var(--ink); font:inherit; font-weight:700; box-shadow:0 4px 14px rgba(20,30,60,.16)}
+.inkundo[hidden]{display:none}
+@media print{.inkundo{display:none}}
 .erase-ring{fill:color-mix(in srgb, var(--paper) 35%, transparent); stroke:var(--ink-soft); stroke-width:1.6; stroke-dasharray:4 3; vector-effect:non-scaling-stroke; pointer-events:none}
 .pen-erase{flex:1}
 .pen-erase button{min-height:38px; font-size:14px}
