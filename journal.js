@@ -642,8 +642,9 @@ const BLOCKS = {
         <p class="small muted">${goal ? Math.round(pct * 100) + "% of the way" : "Set a goal to see the jar fill."}</p></div></div>
       <div class="two"><label class="field"><span>Saving for</span><input class="line" data-jt="jarf" ${fid(p, b)} data-f="name" value="${esc(d.name)}" maxlength="60"></label>
       <label class="field"><span>Goal (£)</span><input class="line" inputmode="decimal" data-jt="jarf" ${fid(p, b)} data-f="goal" value="${esc(d.goal)}" maxlength="9"></label></div>
-      <h3 class="plabel">Deposits</h3><ul class="rows">${d.entries.map((e, i) => `<li class="jrow"><span class="sig">+</span><span>£${esc(e.amt)} <span class="muted small">${esc(e.note || "")} ${esc(e.date ? parseKey(e.date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")}</span></span><button class="rm" data-a="j-jrm" ${fid(p, b, i)} aria-label="Remove deposit">&times;</button></li>`).join("")}</ul>
-      <form class="jadd jar-add" data-a="j-jadd" data-p="${p.id}" data-b="${b.k}"><input class="line" name="amt" inputmode="decimal" placeholder="amount" maxlength="9" aria-label="Amount"><input class="line" name="note" placeholder="note" maxlength="40" aria-label="Note"><button class="btn quiet" type="submit">Add</button></form>`;
+      <h3 class="plabel">Deposits</h3><ul class="rows">${d.entries.map((e, i) => [e, i]).sort((a, b) => (a[0].date || "").localeCompare(b[0].date || "") || a[1] - b[1]).map(([e, i]) => `<li class="jrow jar-row"><span class="sig">+</span><span class="jar-what">£${esc(e.amt)} <span class="muted small">${esc(e.note || "")}</span></span>
+        <input class="line bare jar-date" type="date" data-jt="jardate" ${fid(p, b, i)} value="${esc(e.date || "")}" aria-label="Date of the £${esc(e.amt)} deposit"><button class="rm" data-a="j-jrm" ${fid(p, b, i)} aria-label="Remove deposit">&times;</button></li>`).join("")}</ul>
+      <form class="jadd jar-add" data-a="j-jadd" data-p="${p.id}" data-b="${b.k}"><input class="line ja-amt" name="amt" inputmode="decimal" placeholder="amount" maxlength="9" aria-label="Amount"><input class="line ja-date" type="date" name="date" value="${todayKey()}" aria-label="Date of the deposit"><input class="line ja-note" name="note" placeholder="note" maxlength="40" aria-label="Note"><button class="btn quiet ja-btn" type="submit">Add</button></form>`;
   },
 
   cover: (p, b) => {
@@ -781,7 +782,8 @@ function journalSubmit(form) {
   const p = pageById(form.dataset.p), k = form.dataset.b;
   if (a === "j-jadd") {
     const amt = form.elements.amt.value.trim().replace(/[£,]/g, ""); if (!amt || isNaN(parseFloat(amt))) { toast("Add an amount, like 25"); return true; }
-    p.data[k].entries.push({ amt, note: form.elements.note.value.trim(), date: todayKey() }); save(); render(); return true;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(form.elements.date.value) ? form.elements.date.value : todayKey();   // today unless you pick another day
+    p.data[k].entries.push({ amt, note: form.elements.note.value.trim(), date }); save(); render(); return true;
   }
   const inp = form.querySelector("input"), text = inp.value.trim(); if (!text) return true;
   if (a === "j-add") D(p, k, []).push({ t: text, s: "open", ...tcNew() });
@@ -808,6 +810,7 @@ function journalInput(el) {
   else if (jt === "meal") { const d = D(p, k, {}); d[j] = { ...(d[j] || {}), [f]: v }; }
   else if (jt === "prompt") p.data[k].a = v;
   else if (jt === "jarf" || jt === "coverf") p.data[k][f] = v;
+  else if (jt === "jardate") { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) p.data[k].entries[i].date = v; }
   clearTimeout(jSaveTimer);
   jSaveTimer = setTimeout(() => { save(); const m = document.getElementById("savedmark"); if (m) m.textContent = storageOK ? "saved on this device" : ""; }, 350);
   return true;
@@ -816,7 +819,7 @@ function journalInput(el) {
 document.addEventListener("change", e => {
   const el = e.target, jt = el.dataset && el.dataset.jt;
   if (!jt) return;
-  if (jt === "sleep" || jt === "jarf" || jt === "cal" || (jt === "tcell" && el.tagName === "SELECT")) { save(); renderKeepFocus(); return; }
+  if (jt === "sleep" || jt === "jarf" || jt === "cal" || jt === "jardate" || (jt === "tcell" && el.tagName === "SELECT")) { save(); renderKeepFocus(); return; }
   if ((jt === "item" || jt === "citem") && !el.value.trim()) { const p = pageById(el.dataset.p); p.data[el.dataset.b].splice(+el.dataset.i, 1); save(); renderKeepFocus(); }
   if (jt === "row" && !el.value.trim()) { save(); }
 });
