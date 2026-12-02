@@ -18,6 +18,11 @@ const LOOK = {
   night: { label: "Night paper", opts: {
     navy: { name: "Navy", c: "#131A31" }, charcoal: { name: "Charcoal", c: "#1C1D22" }, forest: { name: "Forest", c: "#13211B" }, plum: { name: "Plum", c: "#1F1627" } } },
   pattern: { label: "Page", opts: { dots: { name: "Dot grid" }, lines: { name: "Lined" }, grid: { name: "Squared" }, blank: { name: "Blank" } } },
+  // How strongly the page's dots, lines and dividers show. Buttons keep their outlines at every level.
+  detail: { label: "Dots and lines", opts: {
+    faint:   { name: "Faint",   dot: [9, 11],  pat: [7, 10],  div: [8, 12],  sq: .22 },
+    soft:    { name: "Soft",    dot: [14, 15], pat: [10, 14], div: [11, 15], sq: .32 },
+    classic: { name: "Classic", dot: [24, 20], pat: [17, 22], div: [17, 22], sq: .55 } } },
   ink: { label: "Ink", opts: {
     navy: { name: "Navy", day: "#22305E", night: "#DCE3F5" }, black: { name: "Black", day: "#1F1F24", night: "#E8E8EC" },
     sepia: { name: "Sepia", day: "#4A3426", night: "#EEDFCF" }, forest: { name: "Forest", day: "#1F3B2D", night: "#D8EADF" },
@@ -30,7 +35,7 @@ const LOOK = {
     neat:     { name: "Neat", family: '"Nunito"', scale: 0.98, url: "Nunito:wght@400..800" } } },
   size: { label: "Text size", opts: { s: { name: "Small", z: 0.92 }, m: { name: "Medium", z: 1 }, l: { name: "Large", z: 1.1 } } },
 };
-const LOOK_DEFAULT = { palette: "classic", paper: "cool", night: "navy", pattern: "dots", ink: "navy", font: "shantell", size: "m" };
+const LOOK_DEFAULT = { palette: "classic", paper: "cool", night: "navy", pattern: "dots", detail: "soft", ink: "navy", font: "shantell", size: "m" };
 const COVER = {
   colour: { label: "Cover", opts: { navy: "#22305E", forest: "#2F4A3A", rose: "#B9727A", mustard: "#C89A3A", charcoal: "#2E2F35", lilac: "#7E6DA8", kraft: "#B08A5B", sky: "#4E6E8E" } },
   texture: { label: "Texture", opts: { cloth: "Cloth", linen: "Linen", leather: "Leather", dots: "Polka", plain: "Plain" } },
@@ -50,7 +55,7 @@ function applyLook(night) {
   const vars = {
     "--paper": paper, "--ink": ink,
     "--ink-soft": mix(ink, 72, paper), "--ink-faint": mix(ink, 46, paper), "--pencil": mix(ink, 55, paper),
-    "--dot": mix(ink, night ? 20 : 24, paper), "--rule": mix(ink, night ? 22 : 17, paper),
+    "--rule": mix(ink, night ? 22 : 17, paper),
     "--edge1": mix(paper, night ? 88 : 93, night ? "#fff" : ink), "--edge2": mix(paper, night ? 80 : 84, night ? "#fff" : ink),
     "--desk": night ? mix(paper, 62, "#000") : mix(paper, 84, ink),
     "--marigold": night ? mix(pal[0], 80, "#000") : pal[0], "--lilac": night ? mix(pal[1], 78, "#000") : pal[1], "--sage": night ? mix(pal[2], 78, "#000") : pal[2],
@@ -59,10 +64,16 @@ function applyLook(night) {
     "--cover": COVER.colour.opts[cover().colour] || COVER.colour.opts.navy,
   };
   vars["--cover-hi"] = mix(vars["--cover"], 78, "#fff");
+  const det = LOOK.detail.opts[L.detail] || LOOK.detail.opts.soft, n = night ? 1 : 0;
+  vars["--dot"] = mix(ink, det.dot[n], paper); vars["--pat-line"] = mix(ink, det.pat[n], paper);
+  vars["--divider"] = mix(ink, det.div[n], paper); vars["--squig-o"] = String(det.sq);
+  // week-grid boxes are a frame, so they can recede; the tick circle is a control, so it keeps 3:1 contrast at every level
+  vars["--mark-line"] = mix(ink, L.detail === "classic" ? 46 : L.detail === "faint" ? 30 : 38, paper);
+  vars["--tick-ring"] = L.detail === "classic" ? mix(ink, 72, paper) : mix(ink, night ? 42 : 60, paper);
   const pat = {
     dots: [`radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px)`, `19px 19px`, `9px 9px`],
-    lines: [`linear-gradient(transparent 27px, var(--rule) 27px, var(--rule) 28px)`, `100% 28px`, `0 6px`],
-    grid: [`linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px)`, `19px 19px, 19px 19px`, `0 0, 0 0`],
+    lines: [`linear-gradient(transparent 27px, var(--pat-line) 27px, var(--pat-line) 28px)`, `100% 28px`, `0 6px`],
+    grid: [`linear-gradient(var(--pat-line) 1px, transparent 1px), linear-gradient(90deg, var(--pat-line) 1px, transparent 1px)`, `19px 19px, 19px 19px`, `0 0, 0 0`],
     blank: [`linear-gradient(transparent, transparent)`, `100% 100%`, `0 0`],
   }[L.pattern] || [];
   vars["--pat-img"] = pat[0]; vars["--pat-size"] = pat[1]; vars["--pat-pos"] = pat[2];

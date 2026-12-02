@@ -6,7 +6,7 @@
    ========================================================= */
 
 const SET_SECTIONS = [
-  { id: "appearance", title: "Appearance", icon: "c-rainbow", desc: "Colours, paper, ink and handwriting" },
+  { id: "appearance", title: "Appearance", icon: "c-rainbow", desc: "Colours, paper, dots and lines, ink and handwriting" },
   { id: "cover", title: "Cover and title page", icon: "book", desc: "The outside of the journal and its first page" },
   { id: "rituals", title: "Rituals", icon: "c-sun", desc: "Your morning and evening routine" },
   { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, backups to keep elsewhere, and recently deleted pages" },
@@ -79,7 +79,7 @@ function appearanceScreen() {
   return `<h1>Appearance</h1><p class="muted">Start from a ready-made look, then fine-tune. Changes apply straight away.</p>
     <div class="set-sticky">${lookPreview()}</div>
     <h3 class="set-h">Ready-made looks</h3><div class="presets">${PRESETS.map(presetCard).join("")}</div>
-    <h3 class="set-h">Colours and paper</h3>${swatchRow("look", "palette", L.palette)}${swatchRow("look", "paper", L.paper)}${swatchRow("look", "pattern", L.pattern)}
+    <h3 class="set-h">Colours and paper</h3>${swatchRow("look", "palette", L.palette)}${swatchRow("look", "paper", L.paper)}${swatchRow("look", "pattern", L.pattern)}${swatchRow("look", "detail", L.detail)}
     <h3 class="set-h">Ink and handwriting</h3>${swatchRow("look", "ink", L.ink)}${swatchRow("look", "font", L.font)}${swatchRow("look", "size", L.size)}
     <h3 class="set-h">Ticks</h3>
     <div class="field"><span>Tick in a</span><div class="seg" role="group" aria-label="Tick style">

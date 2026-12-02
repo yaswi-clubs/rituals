@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:ital,wght,BNCE,INFM,SPAC@0,300..800,-100..100,0..100,0..100&display=swap">
 <style>
 :root{
-  --paper:#F4F7FA; --paper-edge:#E6ECF2; --dot:#C3CDDA;
+  --paper:#F4F7FA; --paper-edge:#E6ECF2; --dot:#DCE1E9; --pat-line:#E1E5EC; --divider:#DDE2EA; --mark-line:#A9B1C4; --tick-ring:#7E88A6; --squig-o:.32;
   --ink:#22305E; --ink-soft:#56628A; --ink-faint:#8D97B5; --rule:#CCD5E2;
   --marigold:#EDB24A; --lilac:#BBA8DE; --sage:#A3BFA0; --tape-text:#22305E;
   --hi:rgba(237,178,74,.28);
@@ -33,7 +33,7 @@
   color-scheme:light;
 }
 :root[data-theme="night"]{
-  --paper:#131A31; --paper-edge:#0E1427; --dot:#2C3657;
+  --paper:#131A31; --paper-edge:#0E1427; --dot:#2A3352; --pat-line:#2B3453; --divider:#2E3756; --mark-line:#545E82; --tick-ring:#67729A; --squig-o:.32;
   --ink:#DCE3F5; --ink-soft:#A9B3D2; --ink-faint:#6F7AA0; --rule:#2E3859;
   --marigold:#C98F2E; --lilac:#8C79B4; --sage:#6F8D6C; --tape-text:#10162B;
   --hi:rgba(201,143,46,.25);
@@ -100,7 +100,7 @@ button{cursor:pointer}
 .row .time{padding-top:12px; font-size:14px; color:var(--ink-soft); text-align:right; padding-right:2px; font-variant-numeric:tabular-nums}
 .bullet{width:44px; height:48px; border:0; background:none; padding:0; display:grid; place-items:center; color:var(--ink)}
 .bullet svg{width:26px; height:26px; overflow:visible}
-.bullet .ring{fill:none; stroke:var(--ink-soft); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:fill .2s}
+.bullet .ring{fill:none; stroke:var(--tick-ring); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; transition:fill .2s}
 .bullet .tk{fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; opacity:0}
 .bullet[aria-pressed="true"] .ring,.bullet.as-mark[data-on="true"] .ring{fill:var(--hi); stroke:var(--ink)}
 .bullet[aria-pressed="true"] .tk,.bullet.as-mark[data-on="true"] .tk{stroke-dashoffset:0; opacity:1}
@@ -110,9 +110,9 @@ button{cursor:pointer}
 @media (prefers-reduced-motion: reduce){.bullet.draw .tk{animation:none} .bullet .ring{transition:none}}
 .bullet.as-mark{width:auto; height:auto; display:inline-grid}
 .bullet.as-mark svg{width:24px; height:24px}
-.daytag{display:inline-block; font-size:12px; color:var(--pencil); border:1px dashed var(--rule); border-radius:999px; padding:0 7px; margin-left:4px; vertical-align:2px; white-space:nowrap}
+.daytag{display:inline-block; font-size:12px; color:var(--pencil); border:1px solid var(--divider); border-radius:999px; padding:0 7px; margin-left:4px; vertical-align:2px; white-space:nowrap}
 .row.is-day .time{color:var(--ink)}
-.dayform{grid-column:1/-1; margin:6px 0 10px; padding:12px 14px; border:1.5px dashed var(--rule); border-radius:14px}
+.dayform{grid-column:1/-1; margin:6px 0 10px; padding:12px 14px; border:1px solid var(--divider); border-radius:14px}
 .dayform .field{margin:6px 0}
 .skipline{padding-left:92px; margin:4px 0 0}
 .skipitem{white-space:nowrap; margin-right:10px}
@@ -148,7 +148,7 @@ button{cursor:pointer}
 .task.dropped .what{text-decoration:line-through; text-decoration-color:var(--ink-faint)}
 .addline{display:grid; grid-template-columns:92px 1fr; align-items:center}
 .addline .plus{text-align:right; padding-right:14px; color:var(--ink-faint); font-size:20px}
-input.line,textarea.line{width:100%; border:0; border-bottom:1.5px dashed var(--rule); background:transparent; padding:10px 2px 8px; font-size:17px; border-radius:0; min-height:44px}
+input.line,textarea.line{width:100%; border:0; border-bottom:1px solid var(--divider); background:transparent; padding:10px 2px 8px; font-size:17px; border-radius:0; min-height:44px}
 input.line:focus,textarea.line:focus{outline:none; border-bottom-color:var(--ink-soft)}
 input.line::placeholder,textarea.line::placeholder{color:var(--ink-faint); opacity:1}
 
@@ -165,7 +165,7 @@ input.line::placeholder,textarea.line::placeholder{color:var(--ink-faint); opaci
 /* week */
 .weekhead{display:flex; align-items:center; justify-content:space-between}
 .grid{width:100%; border-collapse:collapse; margin-top:10px; table-layout:fixed}
-.grid th,.grid td{text-align:center; padding:0; height:38px; border-bottom:1px dashed var(--rule)}
+.grid th,.grid td{text-align:center; padding:0; height:38px; border-bottom:1px solid var(--divider)}
 .grid th{font-weight:400; font-size:14px; color:var(--ink-soft)}
 .grid th.today{color:var(--ink); font-weight:700}
 .grid td.label,.grid th.label{text-align:left; font-size:14.5px; width:36%; padding-right:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
@@ -185,7 +185,7 @@ input.line::placeholder,textarea.line::placeholder{color:var(--ink-faint); opaci
 
 /* edit */
 .hlist{list-style:none; padding:0; margin:0}
-.hitem{border-bottom:1px dashed var(--rule)}
+.hitem{border-bottom:1px solid var(--divider)}
 .hsum{display:grid; grid-template-columns:48px 1fr auto; gap:6px; width:100%; border:0; background:none; text-align:left; padding:10px 0; min-height:48px; align-items:baseline}
 .hsum .t{font-size:14px; color:var(--ink-soft); text-align:right; font-variant-numeric:tabular-nums}
 .hsum .d{font-size:13px; color:var(--ink-faint)}
@@ -265,7 +265,7 @@ body{background:var(--desk)}
 .dname .wd{font-size:30px; font-weight:700; font-variation-settings:"INFM" 100, "BNCE" 30; background:linear-gradient(transparent 58%, var(--hi) 58%, var(--hi) 90%, transparent 90%); padding:0 3px; margin-left:-3px}
 .dname .mo{font-size:16px; font-weight:400; color:var(--ink-soft); font-variation-settings:"INFM" 50; margin-top:4px}
 .todaytag{font-size:14px; color:var(--pencil); font-variation-settings:"INFM" 100; transform:rotate(-4deg); display:inline-block; margin-left:2px}
-.squiggle{height:10px; margin:10px 0 2px; background:var(--ink-faint); opacity:.55;
+.squiggle{height:10px; margin:10px 0 2px; background:var(--ink-faint); opacity:var(--squig-o);
   -webkit-mask:var(--squig) repeat-x left center / 60px 10px; mask:var(--squig) repeat-x left center / 60px 10px}
 
 /* washi: translucent, patterned, torn */
@@ -314,7 +314,7 @@ body{background:var(--desk)}
   clip-path:polygon(4% 0, 96% 0, 100% 30%, 97% 60%, 100% 100%, 3% 100%, 0 70%, 3% 40%)}
 
 /* close the day: ruled lines */
-.closeday input.line{border-bottom:1.5px solid var(--rule)}
+.closeday input.line{border-bottom:1px solid var(--divider)}
 .closeday ol{list-style:none; padding-left:0; counter-reset:g}
 .closeday li{counter-increment:g; display:grid; grid-template-columns:28px 1fr; align-items:end; padding-left:0}
 .closeday li::before{content:counter(g); color:var(--pencil); font-weight:700; font-variation-settings:"INFM" 100; padding-bottom:6px}
@@ -326,9 +326,9 @@ body{background:var(--desk)}
 .grid td,.grid th{border-bottom:0}
 .grid td{height:36px}
 .wb{width:24px; height:24px; display:block; margin:auto; overflow:visible}
-.wb .box{fill:none; stroke:var(--ink-faint); stroke-width:1.4; stroke-linejoin:round}
+.wb .box{fill:none; stroke:var(--mark-line); stroke-width:1.4; stroke-linejoin:round}
 .wb .x{fill:none; stroke:var(--ink); stroke-width:2.3; stroke-linecap:round}
-.wb .hatch{stroke:var(--ink-faint); stroke-width:1; opacity:.5}
+.wb .hatch{stroke:var(--mark-line); stroke-width:1; opacity:.55}
 .wb.future .box{stroke-dasharray:2 3}
 .grid th.today{position:relative}
 .grid th.today svg{position:absolute; left:50%; top:50%; width:30px; height:30px; transform:translate(-50%,-50%)}
@@ -352,7 +352,7 @@ body{background:var(--desk)}
 .plabel{font-size:16px; color:var(--pencil); margin:18px 0 2px; font-weight:600; font-variation-settings:"INFM" 90}
 .blk{margin-top:6px}
 .idx{list-style:none; margin:6px 0 0; padding:0}
-.idx-row{display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:10px; min-height:52px; color:var(--ink); text-decoration:none; border-bottom:1px dashed var(--rule)}
+.idx-row{display:grid; grid-template-columns:40px 1fr auto; align-items:center; gap:10px; min-height:52px; color:var(--ink); text-decoration:none; border-bottom:1px solid var(--divider)}
 .idx-ico svg{width:34px; height:34px; display:block; color:var(--ink)}
 .idx-t{font-size:17px}
 .idx-p{font-size:13.5px; color:var(--pencil); text-align:right}
@@ -379,7 +379,7 @@ body{background:var(--desk)}
 .rm{width:36px; height:36px; border:0; background:none; color:var(--ink-faint); font-size:20px}
 .jtable{width:100%; border-collapse:collapse; table-layout:fixed}
 .jtable th{font-size:13.5px; color:var(--pencil); font-weight:400; text-align:left; padding:4px 2px; font-variation-settings:"INFM" 80}
-.jtable td{border-bottom:1px dashed var(--rule); padding:0 8px 0 0; vertical-align:middle}
+.jtable td{border-bottom:1px solid var(--divider); padding:0 8px 0 0; vertical-align:middle}
 .jtable .line{text-overflow:ellipsis}
 .jtable th:last-child,.jtable td:last-child{width:36px}
 .jtable td.t-check,.jtable th.t-check{width:48px}
@@ -417,7 +417,7 @@ tr.is-today th,tr.is-today td{background:var(--hi)}
 .px-legend i{width:14px; height:14px; border-radius:3px; display:inline-block}
 .cal{display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:6px}
 .cal-h{text-align:center; font-size:13px; color:var(--pencil)}
-.cal-d{min-height:62px; border:1px dashed var(--rule); background:transparent; border-radius:4px; padding:3px 3px 2px; text-align:left; display:flex; flex-direction:column; gap:1px; overflow:hidden; color:var(--ink)}
+.cal-d{min-height:62px; border:1px solid var(--divider); background:transparent; border-radius:4px; padding:3px 3px 2px; text-align:left; display:flex; flex-direction:column; gap:1px; overflow:hidden; color:var(--ink)}
 .cal-d.wkend{background:color-mix(in srgb, var(--ink) 3%, transparent)}
 .cal-d.sel{border:2px solid var(--ink)}
 .cal-n{position:relative; font-size:14px; font-weight:600; width:22px; height:22px; display:grid; place-items:center}
@@ -427,7 +427,7 @@ tr.is-today th,tr.is-today td{background:var(--hi)}
 .wday .plabel{margin-top:14px}
 .wday.is-today .plabel{color:var(--ink); background:linear-gradient(transparent 58%, var(--hi) 58%); display:inline-block}
 .perday{list-style:none; padding:0; margin:6px 0 0}
-.perday li{display:grid; grid-template-columns:52px 1fr; align-items:center; min-height:42px; border-bottom:1px dashed var(--rule)}
+.perday li{display:grid; grid-template-columns:52px 1fr; align-items:center; min-height:42px; border-bottom:1px solid var(--divider)}
 .pd-d{font-size:14px}
 .pd-d.is-today{font-weight:700; background:linear-gradient(transparent 55%, var(--hi) 55%)}
 .perday .num{max-width:120px}
@@ -443,7 +443,7 @@ tr.is-today th,tr.is-today td{background:var(--hi)}
 .sleep .bar{position:absolute; left:0; bottom:2px; height:4px; background:var(--lilac); border-radius:2px}
 .prompt{margin:8px 0 4px}
 .prompt-q{font-size:22px; line-height:1.25; margin:0}
-textarea.line.area{resize:vertical; line-height:1.5; background-image:linear-gradient(transparent calc(1.5em - 1px), var(--rule) calc(1.5em - 1px), var(--rule) 1.5em, transparent 1.5em); background-size:100% 1.5em; background-attachment:local; border-bottom:0}
+textarea.line.area{resize:vertical; line-height:1.5; background-image:linear-gradient(transparent calc(1.5em - 1px), var(--divider) calc(1.5em - 1px), var(--divider) 1.5em, transparent 1.5em); background-size:100% 1.5em; background-attachment:local; border-bottom:0}
 .jar{display:flex; align-items:center; gap:14px}
 .jar-svg{width:110px; height:110px; flex:0 0 auto}
 .jar-num{font-size:30px; margin:0}
@@ -495,7 +495,7 @@ body.spread .stkfab{right:max(18px, calc(50% - 580px - 74px)); bottom:calc(var(-
 .stk-group{margin-top:10px}
 .stk-gh{font-size:.9rem; font-weight:600; margin:4px 2px 6px; display:flex; gap:6px; align-items:baseline}
 .stk-gh span{font-size:.75rem; opacity:.55; font-weight:400}
-.stk-pick{aspect-ratio:1; border:1px dashed var(--rule); background:transparent; border-radius:12px; padding:8px; color:var(--ink); display:grid; place-items:center}
+.stk-pick{aspect-ratio:1; border:0; background:color-mix(in srgb, var(--ink) 4%, transparent); border-radius:12px; padding:8px; color:var(--ink); display:grid; place-items:center}
 .stk-pick.wide{grid-column:span 2; aspect-ratio:auto}
 .stk-pick svg{width:100%; height:auto; max-height:56px}
 @media print{.stkfab,.stk-drawer,.tabbar{display:none}}
@@ -695,7 +695,7 @@ body{font-family:var(--font)}
 .ix.grp-rituals::before{background:var(--marigold)} .ix.grp-planning::before{background:var(--marigold)} .ix.grp-trackers::before{background:var(--sage)}
 .ix.grp-reflection::before{background:var(--lilac)} .ix.grp-lists::before{background:var(--marigold)} .ix.grp-colouring::before{background:var(--lilac)}
 .arranging .ix{display:grid; grid-template-columns:36px 1fr auto; align-items:center; background:var(--paper)}
-.arranging .idx-row.is-static{border-bottom:1px dashed var(--rule)}
+.arranging .idx-row.is-static{border-bottom:1px solid var(--divider)}
 .ix-handle{width:36px; height:48px; display:grid; place-items:center; color:var(--ink-faint); cursor:grab; touch-action:none; font-size:16px; letter-spacing:-3px; user-select:none}
 .ix-move{display:flex; gap:2px}
 .ix-move button{width:36px; height:40px; border:1.5px solid var(--rule); background:transparent; border-radius:10px; color:var(--ink)}
@@ -764,8 +764,8 @@ body.drawing .leaf-insert{display:none}
 .set-alert.soft p{margin:0; flex:1 1 200px}
 .set-quick{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin:14px 0 6px}
 .set-quick > span{color:var(--pencil)}
-.set-list{list-style:none; padding:0; margin:12px 0 0; border-top:1px dashed var(--rule)}
-.set-row{display:grid; grid-template-columns:44px 1fr 20px; align-items:center; gap:10px; min-height:68px; padding:6px 0; border-bottom:1px dashed var(--rule); color:var(--ink); text-decoration:none}
+.set-list{list-style:none; padding:0; margin:12px 0 0; border-top:1px solid var(--divider)}
+.set-row{display:grid; grid-template-columns:44px 1fr 20px; align-items:center; gap:10px; min-height:68px; padding:6px 0; border-bottom:1px solid var(--divider); color:var(--ink); text-decoration:none}
 .set-row:hover .set-chev,.set-row:focus-visible .set-chev{transform:translateX(3px)}
 .set-ico svg{width:36px; height:36px; display:block; color:var(--ink)}
 .set-txt{display:flex; flex-direction:column; min-width:0}
@@ -792,7 +792,7 @@ body.drawing .leaf-insert{display:none}
 .preset-dots i{width:10px; height:10px; border-radius:50%; display:block}
 .preset-name{font-size:13.5px; text-align:center}
 .vers{list-style:none; padding:0; margin:8px 0 0}
-.ver{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 0; border-bottom:1px dashed var(--rule)}
+.ver{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 0; border-bottom:1px solid var(--divider)}
 .ver.is-asking{display:block}
 .ver-txt{display:flex; flex-direction:column}
 .ver-acts{display:flex; gap:2px}
@@ -833,7 +833,7 @@ body.drawing .leaf-settings{display:none}
 .ps-head{display:flex; align-items:flex-start; justify-content:space-between; gap:8px; position:sticky; top:-12px; background:var(--paper); padding-top:4px; z-index:1}
 .ps-kicker{margin:0; font-size:13px; color:var(--pencil)}
 .ps-title{margin:0; font-size:22px; line-height:1.15}
-.ps-sec{padding:12px 0; border-top:1px dashed var(--rule)}
+.ps-sec{padding:12px 0; border-top:1px solid var(--divider)}
 .ps-sec:first-of-type{border-top:0}
 .ps-pos{display:flex; flex-direction:column; margin:4px 0 8px}
 .ps-num{font-size:19px; font-weight:600; font-variation-settings:"INFM" 80}
