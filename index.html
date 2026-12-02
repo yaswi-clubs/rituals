@@ -612,7 +612,7 @@ body{background:var(--desk)}
   padding:calc(16px + env(safe-area-inset-top)) 0 calc(var(--tabbar) + 34px + env(safe-area-inset-bottom))}
 :root[data-theme="night"] .desk{background-image:radial-gradient(ellipse at 50% 0%, rgba(120,140,220,.08), transparent 60%), var(--grain)}
 .sheet.page{margin-top:0}
-.book{position:relative; margin:0 auto; display:flex; align-items:stretch; perspective:2400px; touch-action:pan-y pinch-zoom}
+.book{position:relative; z-index:0; margin:0 auto; display:flex; align-items:stretch; perspective:2400px; touch-action:pan-y pinch-zoom}
 .book[hidden]{display:none}
 .book.is-single{width:min(480px, calc(100vw - 18px))}
 .book.is-spread{width:min(1160px, calc(100vw - 56px))}
@@ -629,7 +629,7 @@ body{background:var(--desk)}
 :root[data-theme="night"] .leaf-left::before{background:linear-gradient(270deg, rgba(0,0,0,.45), rgba(0,0,0,.12) 16px, transparent 44px)}
 /* gutters and stacked page edges */
 .leaf-single{padding-left:34px; border-radius:2px 6px 6px 2px;
-  box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 3px 3px 0 var(--edge1), 4px 4px 0 var(--edge2), 5px 5px 0 var(--edge1), 8px 7px 0 var(--cover), -5px 0 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
+  box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 3px 3px 0 var(--edge1), 4px 4px 0 var(--edge2), 5px 5px 0 var(--edge1), 8px 7px 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
 .leaf-right{padding-left:36px; border-radius:0 6px 6px 0;
   box-shadow:1px 1px 0 var(--edge1), 2px 2px 0 var(--edge2), 3px 3px 0 var(--edge1), 4px 4px 0 var(--edge2), 5px 5px 0 var(--edge1), 8px 7px 0 var(--cover), 0 24px 40px -20px rgba(10,16,40,.5)}
 .leaf-left{padding-right:36px; border-radius:6px 0 0 6px;
@@ -684,6 +684,8 @@ body{background:var(--desk)}
 .flip-static{position:absolute !important; z-index:19; margin:0; pointer-events:none}
 /* iOS: keep resting pages on their own layer so Safari doesn't rebuild layers as a turn starts and ends */
 .book .leaf{transform:translateZ(0); -webkit-backface-visibility:hidden; backface-visibility:hidden}
+/* the back cover's edge beside a single page belongs to the book, not the page, so a page turn can't hide it */
+.book.is-single:not(.is-closed)::before{content:""; position:absolute; left:-5px; top:0; bottom:0; width:5px; background:var(--cover); border-radius:2px 0 0 2px; z-index:25; pointer-events:none}
 .face > .leaf{transform:none}
 .daynav .linkbtn{text-decoration-style:wavy}
 

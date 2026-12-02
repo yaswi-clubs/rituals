@@ -211,7 +211,8 @@ function resetPageUi() { if (ui.psheet) { ui.psheet = null; ui.psMove = false; u
 
 function animateFlip(oldLoc, newLoc) {
   const book = bookEl(), dir = newLoc > oldLoc ? 1 : -1, spread = isSpread();
-  window.scrollTo(0, 0);
+  // turn the page from wherever you are; glide to the top of the new page once it has turned
+  const scrolled = window.scrollY > 4;
   const snap = side => { const el = book.querySelector(".leaf-" + side); return el ? { clone: el.cloneNode(true), rect: el.getBoundingClientRect() } : null; };
   const before = { left: snap("left"), right: snap("right"), single: snap("single") };
   render();
@@ -257,6 +258,7 @@ function animateFlip(oldLoc, newLoc) {
   flipping = true;
   const anim = t.animate(frames, { duration: 640, easing: "cubic-bezier(.42,.05,.25,1)" });
   const done = () => { overlays.forEach(o => o.remove()); if (landing) landing.style.visibility = ""; flipping = false;
+    if (scrolled) window.scrollTo({ top: 0, behavior: "smooth" });
     if (flipQueued) { const [l, o] = flipQueued; flipQueued = null; if (l !== ui.loc) flipTo(l, { ...o, instant: true }); } };
   anim.onfinish = done; anim.oncancel = done;
 }
