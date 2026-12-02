@@ -236,7 +236,7 @@ function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 function section(sec, title, k, L, missed, future){
   const list = habitsFor(k, sec);
   const wk = isWeekend(k) && sec==="morning" ? `<span class="tape-sub">weekend times</span>` : "";
-  let h = `<div class="sechead"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2>${DOODLE[sec]}</div><ul class="rows">`;
+  let h = `<div class="sechead" data-anc="s:${sec}"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2>${DOODLE[sec]}</div><ul class="rows">`;
   if(!list.length) h += `<li class="empty">Nothing set for this day.</li>`;
   for(const x of list){
     const d = L.done[x.id] || null;
@@ -246,7 +246,7 @@ function section(sec, title, k, L, missed, future){
     const draw = justTicked===x.id ? " draw" : "";
     const editing = ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id;
     const tag = x.extra ? "just this day" : x.changed ? "changed for this day" : "";
-    h += `<li class="row ${d?"done":""} ${x.changed||x.extra?"is-day":""}">
+    h += `<li class="row ${d?"done":""} ${x.changed||x.extra?"is-day":""}" data-anc="h:${x.id}">
       <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
       <button class="bullet tick-${tickShape()}${d==="tiny"?" tinydone":""}${draw}" aria-pressed="${d?"true":"false"}" data-a="tick" data-id="${x.id}" ${future?"disabled":""}
         aria-label="${esc(x.label)}${d?(d==="tiny"?", done (tiny version)":", done"):", not done"}">${tickSVG(x.id)}</button>
@@ -307,9 +307,9 @@ const SIGNAME = {open:"open", done:"done", moved:"moved to tomorrow", dropped:"l
 function tasksBlock(k, isToday){
   const list = S.tasks.filter(t=>t.date===k);
   const earlier = isToday ? S.tasks.filter(t=>t.date<k && t.status==="open") : [];
-  let h = `<div class="sechead"><h2 class="tape tasks">Also today</h2>${DOODLE.tasks}</div><ul class="rows">`;
+  let h = `<div class="sechead" data-anc="s:tasks"><h2 class="tape tasks">Also today</h2>${DOODLE.tasks}</div><ul class="rows">`;
   for(const t of list){
-    h += `<li class="row task ${t.status}">
+    h += `<li class="row task ${t.status}" data-anc="t:${t.id}">
       <span class="time"></span>
       <button class="sig" data-a="tasktoggle" data-id="${t.id}" aria-label="${esc(t.text)}: ${SIGNAME[t.status]}">${taskMark(t)}</button>
       <button class="intent" data-a="opentask" data-id="${t.id}" aria-expanded="${ui.taskOpen===t.id}"><span class="what">${esc(t.text)}</span>${t.from?` <span class="tinytag">moved from ${esc(DAYSHORT[isoDow(t.from)])}</span>`:""}</button>
@@ -334,7 +334,7 @@ function tasksBlock(k, isToday){
 function closeBlock(k, L, future){
   if(future) return "";
   const c = L.close || {good:["","",""],line:"",energy:0};
-  let h = `<div class="sechead"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div><div class="closeday">
+  let h = `<div class="sechead" data-anc="s:close"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div><div class="closeday" data-anc="close">
     <p class="muted small">Three good things, and why each one went well.</p><ol>`;
   for(let i=0;i<3;i++) h += `<li><label class="sr" for="g${i}">Good thing ${i+1}</label><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></li>`;
   h += `</ol>
@@ -360,7 +360,7 @@ function renderWeek(){
     if(!hs.length) continue;
     h += `<tr class="sect"><td colspan="8">${title}</td></tr>`;
     for(const x of hs){
-      h += `<tr><th class="label" scope="row" title="${esc(x.label)}">${esc(x.label)}</th>`;
+      h += `<tr data-anc="w:${x.id}"><th class="label" scope="row" title="${esc(x.label)}">${esc(x.label)}</th>`;
       for(const d of days){
         const st = doneState(d,x.id);
         let cell;
@@ -528,6 +528,7 @@ document.addEventListener("click", e=>{
     case "day": ui.day = addDays(ui.day, +b.dataset.n); ui.open=null; ui.dayEdit=null; break;
     case "today": ui.day = todayKey(); break;
     case "low": { const L=dayLog(ui.day); L.low=!L.low; save(); break; }
+    case "pencilwrites": S.settings.pencilWrites = v==="0" ? 0 : 1; save(); renderKeepScroll(); return;
     case "tickstyle": S.settings.tick = v==="box" ? "box" : "circle"; save(); renderKeepScroll(); return;
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
