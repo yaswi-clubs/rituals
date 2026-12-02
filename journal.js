@@ -661,8 +661,8 @@ function journalSubmit(form) {
     p.data[k].entries.push({ amt, note: form.elements.note.value.trim(), date: todayKey() }); save(); render(); return true;
   }
   const inp = form.querySelector("input"), text = inp.value.trim(); if (!text) return true;
-  if (a === "j-add") D(p, k, []).push({ t: text, s: "open" });
-  if (a === "j-cadd") D(p, k, []).push({ t: text, done: false });
+  if (a === "j-add") D(p, k, []).push({ t: text, s: "open", ...tcNew() });
+  if (a === "j-cadd") D(p, k, []).push({ t: text, done: false, ...tcNew() });
   if (a === "j-rowadd") p.data[k].rows.push(text);
   save(); render();
   const again = app.querySelector(`form[data-a="${a}"][data-b="${k}"] input`); if (again) again.focus();

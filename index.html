@@ -205,6 +205,19 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tab{flex:1; min-width:0; min-height:var(--tabbar); border:0; background:none; font-size:16px; padding:0 2px; color:var(--ink-soft); position:relative; font-variation-settings:"INFM" 60}
 .tab[aria-current="page"]{color:var(--ink); font-weight:600}
 .tab[aria-current="page"]::after{content:""; position:absolute; left:28%; right:28%; bottom:14px; height:6px; background:var(--hi); border-radius:3px 6px 2px 5px}
+/* text colour */
+:root{--tc-rose:#B23F59; --tc-marigold:#9A6406; --tc-sage:#41704A; --tc-sky:#2B66A0; --tc-lilac:#6650AA; --tc-cocoa:#77492E}
+:root[data-theme="night"]{--tc-rose:#F2A0B3; --tc-marigold:#F0C46A; --tc-sage:#A9D3AB; --tc-sky:#9FC7EF; --tc-lilac:#C9B8F4; --tc-cocoa:#DDB89A}
+#book .tc-rose{color:var(--tc-rose)} #book .tc-marigold{color:var(--tc-marigold)} #book .tc-sage{color:var(--tc-sage)}
+#book .tc-sky{color:var(--tc-sky)} #book .tc-lilac{color:var(--tc-lilac)} #book .tc-cocoa{color:var(--tc-cocoa)}
+.tcbar{position:fixed; z-index:8; display:flex; gap:2px; padding:4px; background:var(--paper); border:1px solid var(--rule); border-radius:999px; box-shadow:0 4px 14px rgba(20,30,60,.14)}
+.tcbar[hidden]{display:none}
+.tc-sw{width:34px; height:34px; border:0; background:transparent; border-radius:50%; display:grid; place-items:center; padding:0; cursor:pointer}
+.tc-sw[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
+.tc-dot{width:20px; height:20px; border-radius:50%; display:block}
+.tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
+.tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
+@media print{.tcbar{display:none}}
 .toast-act{margin-left:10px; background:transparent; border:0; border-bottom:1.5px solid currentColor; color:inherit; font:inherit; font-weight:700; padding:2px 0; cursor:pointer}
 .bin-row{flex-wrap:wrap}
 .bin-t{flex:1; display:flex; flex-direction:column; min-width:0}
@@ -834,6 +847,7 @@ body.drawing .leaf-settings{display:none}
 <script src="draw.js"></script>
 <script src="look.js"></script>
 <script src="bin.js"></script>
+<script src="textcolour.js"></script>
 <script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
