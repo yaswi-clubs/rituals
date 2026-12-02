@@ -114,7 +114,7 @@ function coverScreen() {
     <h3 class="set-h">Material</h3>${swatchRow("cover", "colour", C.colour)}${swatchRow("cover", "texture", C.texture)}
     <h3 class="set-h">Details</h3>${swatchRow("cover", "emblem", C.emblem)}${swatchRow("cover", "band", C.band)}
     <h3 class="set-h">When the journal opens</h3>
-    <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, instead of today</label>
+    <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, even when opened from a link to today</label>
     <h3 class="set-h">Title page</h3>
     <p class="muted small">${t.owner ? `Belongs to ${esc(t.owner)}.` : "Add your name and a line to keep."}</p>
     <p><a class="btn quiet" href="#title">Open the title page</a></p>`;

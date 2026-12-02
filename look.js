@@ -126,7 +126,7 @@ function coverSection() {
     <div class="two"><label class="field"><span>Title</span><input class="line" data-coverf="title" value="${esc(C.title)}" maxlength="28"></label>
     <label class="field"><span>Under the title</span><input class="line" data-coverf="sub" value="${esc(C.sub)}" placeholder="${new Date().getFullYear()}" maxlength="28"></label></div>
     ${swatchRow("cover", "colour", C.colour)}${swatchRow("cover", "texture", C.texture)}${swatchRow("cover", "emblem", C.emblem)}${swatchRow("cover", "band", C.band)}
-    <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Open on the cover instead of today</label>`;
+    <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, even when opened from a link to today</label>`;
 }
 function coverFace(preview) {
   const C = cover(), band = COVER.band.opts[C.band];

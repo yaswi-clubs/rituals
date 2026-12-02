@@ -295,7 +295,7 @@ spreadMQ.addEventListener("change", () => { if (ui.view === "book") render(); })
 const LEGACY = { today: () => "day/" + todayKey(), week: () => "week/" + mondayOf(todayKey()), journal: () => "index" };
 function routeFromHash() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return { view: "book", route: "day/" + todayKey() };
+  if (!h) return { view: "book", route: "cover" };   // the home address opens on the cover
   if (h === "edit" || h === "settings" || h.startsWith("edit/")) return { view: "edit", sec: h.split("/")[1] || null };
   if (h === "library") return { view: "library" };
   if (LEGACY[h]) return { view: "book", route: LEGACY[h]() };
