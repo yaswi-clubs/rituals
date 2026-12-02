@@ -99,15 +99,32 @@ const peekLog = k => S.log[k];
 /* ---------- habit helpers ---------- */
 const appliesOn = (h,k) => h.days.includes(isoDow(k));
 const timeOn = (h,k) => (isWeekend(k) && h.weekendTime) ? h.weekendTime : h.time;
+/* A single day can differ from the usual rituals without touching them:
+   S.log[day].ov[habitId] = {time?, cue?, action?, tiny?, skip?} changes or skips one ritual that day;
+   S.log[day].extra = [{id, section, time, cue, action, tiny, label}] adds one-offs for that day. */
+const dayOv = k => (peekLog(k) && peekLog(k).ov) || {};
+const dayExtra = k => (peekLog(k) && peekLog(k).extra) || [];
+const skippedOn = (h,k) => !!(dayOv(k)[h.id] && dayOv(k)[h.id].skip);
+const scheduledOn = (h,k) => appliesOn(h,k) && !skippedOn(h,k);
+const DAY_FIELDS = ["time","cue","action","tiny"];
+function effective(h,k){
+  const o = dayOv(k)[h.id];
+  if(!o || !DAY_FIELDS.some(f=>o[f])) return h;
+  const x = {...h, time: o.time || timeOn(h,k), weekendTime:"", changed:true};
+  for(const f of ["cue","action","tiny"]) if(o[f]) x[f] = o[f];
+  return x;
+}
 function habitsFor(k, section){
-  return S.habits.filter(h=>h.section===section && appliesOn(h,k)).sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
+  const list = S.habits.filter(h=>h.section===section && scheduledOn(h,k)).map(h=>effective(h,k));
+  for(const x of dayExtra(k)) if(x.section===section) list.push({...x, days:[...ALL], weekendTime:"", extra:true});
+  return list.sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
 }
 const doneState = (k,id) => (peekLog(k) && peekLog(k).done[id]) || null;
 /* never miss twice: scheduled yesterday, not done yesterday, scheduled today */
 function missedYesterday(k){
   const y = addDays(k,-1);
   if(y < S.startDate) return [];
-  return S.habits.filter(h => appliesOn(h,y) && !doneState(y,h.id) && appliesOn(h,k));
+  return S.habits.filter(h => scheduledOn(h,y) && !doneState(y,h.id) && scheduledOn(h,k));
 }
 
 /* ---------- ui state ---------- */
@@ -128,7 +145,15 @@ function applyTheme(){
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
 /* ---------- svg bits ---------- */
-const BULLET_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="dot" cx="12" cy="12" r="2.7"/><path class="x x1" pathLength="1" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x x2" pathLength="1" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
+const TICK_PATH = "M6.4 12.8 C7.9 14.1 9.2 15.5 10.3 17 C12.4 12.9 15.2 9.3 18.4 6.6";
+const tickShape = () => (S.settings && S.settings.tick === "box") ? "box" : "circle";
+function tickSVG(seedKey){
+  const r = seeded(seedKey || "t"), j = () => (r()-.5)*1.2;
+  const ring = tickShape()==="box"
+    ? `<path class="ring" d="M${4+j()} ${4.4+j()} L${20+j()} ${4+j()} L${19.8+j()} ${20+j()} L${4.2+j()} ${19.8+j()} Z"/>`
+    : `<path class="ring" d="M12.6 3.4 C17.8 3.6 20.9 7.4 20.6 12.4 C20.3 17.4 16.6 20.7 11.8 20.5 C7 20.3 3.3 16.8 3.5 11.8 C3.7 7.3 7 3.9 13.4 3.7"/>`;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${ring}<path class="tk" pathLength="1" d="${TICK_PATH}"/></svg>`;
+}
 const CELL_X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="x" d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path class="x" d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg>`;
 const DOODLE = {
   morning:`<svg class="doodle" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="6.2"/><path d="M17 4.5v3.8M17 25.7v3.8M4.5 17h3.8M25.7 17h3.8M8.2 8.2l2.6 2.6M23.2 23.2l2.6 2.6M8.2 25.8l2.6-2.6M23.2 10.8l2.6-2.6"/></svg>`,
@@ -145,8 +170,8 @@ function wobblyBox(key, kind){
   const pts=[[4+j(),4+j()],[20+j(),4+j()],[20+j(),20+j()],[4+j(),20+j()]];
   const d=`M${pts[0]} L${pts[1]} L${pts[2]} L${pts[3]} Z`.replace(/,/g," ");
   let inner="";
-  if(kind==="done") inner=`<path class="x" d="M6.5 6.8 C10 10.2 14 14 17.6 17.4"/><path class="x" d="M17.4 6.6 C14 10.3 10.3 14 6.7 17.6"/>`;
-  if(kind==="tiny") inner=`<path class="x" d="M9 9.2 C11 11.2 13 13.1 15 15"/><path class="x" d="M15 9 C13 11 11 13 9 15.1"/>`;
+  if(kind==="done") inner=`<path class="x" d="${TICK_PATH}"/>`;
+  if(kind==="tiny") inner=`<path class="x" transform="translate(12 12) scale(.7) translate(-12 -12)" d="${TICK_PATH}"/>`;
   if(kind==="na") inner=`<path class="hatch" d="M6 11 L11 6 M6 16 L16 6 M6 20 L20 6 M11 20 L20 11 M16 20 L20 16"/>`;
   return `<svg class="wb ${kind==="future"?"future":""}" viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="${d}"/>${inner}</svg>`;
 }
@@ -200,21 +225,44 @@ function section(sec, title, k, L, missed, future){
     const action = showTiny ? x.tiny : x.action;
     const isMissed = missed.some(m=>m.id===x.id) && !d;
     const draw = justTicked===x.id ? " draw" : "";
-    h += `<li class="row ${d?"done":""}">
+    const editing = ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id;
+    const tag = x.extra ? "just this day" : x.changed ? "changed for this day" : "";
+    h += `<li class="row ${d?"done":""} ${x.changed||x.extra?"is-day":""}">
       <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
-      <button class="bullet${d==="tiny"?" tinydone":""}${draw}" aria-pressed="${d?"true":"false"}" data-a="tick" data-id="${x.id}" ${future?"disabled":""}
-        aria-label="${esc(x.label)}${d?(d==="tiny"?", done (tiny version)":", done"):", not done"}">${BULLET_SVG}</button>
+      <button class="bullet tick-${tickShape()}${d==="tiny"?" tinydone":""}${draw}" aria-pressed="${d?"true":"false"}" data-a="tick" data-id="${x.id}" ${future?"disabled":""}
+        aria-label="${esc(x.label)}${d?(d==="tiny"?", done (tiny version)":", done"):", not done"}">${tickSVG(x.id)}</button>
       <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}">
         <span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(action)}.</span>
         ${d==="tiny"?` <span class="tinytag">tiny version</span>`:""}
+        ${tag?` <span class="daytag">${tag}</span>`:""}
         ${isMissed?`<span class="note"><span class="again">again today</span></span>`:""}
       </button>
-      ${ui.open===x.id?rowMore(x,d,showTiny,future):""}
+      ${editing ? dayForm(x,k) : ui.open===x.id?rowMore(x,d,showTiny,future,k):""}
     </li>`;
   }
-  return h + `</ul>`;
+  const adding = ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id==="new:"+sec;
+  if(adding) h += `<li class="row is-day">${dayForm(null,k,sec)}</li>`;
+  h += `</ul>`;
+  const skipped = S.habits.filter(x=>x.section===sec && appliesOn(x,k) && skippedOn(x,k));
+  if(skipped.length) h += `<p class="skipline small muted">Skipped ${esc(dayWord(k))}: ${skipped.map(x=>`<span class="skipitem">${esc(x.label)} <button class="linkbtn" data-a="dayunskip" data-id="${x.id}">put back</button></span>`).join(" ")}</p>`;
+  if(!adding) h += `<p class="dayadd"><button class="linkbtn" data-a="dayadd" data-v="${sec}">+ add a ritual ${esc(dayWord(k))}</button></p>`;
+  return h;
 }
-function rowMore(x,d,showTiny,future){
+const dayWord = k => k===todayKey() ? "today" : k===addDays(todayKey(),1) ? "tomorrow" : k===addDays(todayKey(),-1) ? "yesterday" : "on " + parseKey(k).toLocaleDateString("en-GB",{weekday:"short", day:"numeric", month:"short"});
+function dayForm(x,k,sec){
+  const isNew = !x, o = x ? (dayOv(k)[x.id]||{}) : {};
+  const v = isNew ? {time: sec==="morning"?"07:00":"20:00", cue:"", action:"", tiny:""} : {time: timeOn(x,k), cue:x.cue, action:x.action, tiny:x.tiny||""};
+  return `<form class="form dayform" data-a="daysave" data-id="${isNew?"new:"+sec:x.id}">
+    <p class="small muted">${isNew ? `A one-off for ${esc(dayWord(k).replace(/^on /,""))}. Your usual rituals stay as they are.` : x.extra ? `Only on ${esc(dayWord(k).replace(/^on /,""))}.` : `Changes ${esc(dayWord(k).replace(/^on /,""))} only. Your usual ritual stays as it is.`}</p>
+    ${ui.errors?`<p class="err">${esc(ui.errors)}</p>`:""}
+    <label class="field"><span>Time</span><input class="line" type="time" name="time" value="${esc(v.time)}" required></label>
+    <label class="field"><span>Cue: after or at…</span><input class="line" name="cue" value="${esc(v.cue)}" maxlength="80" placeholder="After I get up"></label>
+    <label class="field"><span>I…</span><input class="line" name="action" value="${esc(v.action)}" maxlength="140" placeholder="go for a run"></label>
+    <label class="field"><span>Tiny version: I…</span><input class="line" name="tiny" value="${esc(v.tiny)}" maxlength="140" placeholder="put my trainers on"></label>
+    <div class="btns"><button class="btn" type="submit">${isNew?"Add":"Save"} for ${esc(dayWord(k).replace(/^on /,""))}</button><button type="button" class="btn quiet" data-a="daycancel">Cancel</button></div>
+  </form>`;
+}
+function rowMore(x,d,showTiny,future,k){
   const other = showTiny ? `Full version: I ${x.action}.` : (x.tiny?`Tiny version: I ${x.tiny}.`:"No tiny version set.");
   let a = "";
   if(!future){
@@ -222,12 +270,20 @@ function rowMore(x,d,showTiny,future){
     if(showTiny && d!=="full") a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="full">I did the full version</button>`;
     if(d) a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="">untick</button>`;
   }
-  a += `<button class="linkbtn" data-a="editfrom" data-id="${x.id}">edit</button>`;
+  const w = esc(dayWord(k));
+  a += `<button class="linkbtn" data-a="dayedit" data-id="${x.id}">change ${w}</button>`;
+  if(x.extra) a += `<button class="linkbtn" data-a="dayrm" data-id="${x.id}">remove</button>`;
+  else {
+    a += `<button class="linkbtn" data-a="dayskip" data-id="${x.id}">skip ${w}</button>`;
+    if(x.changed) a += `<button class="linkbtn" data-a="dayreset" data-id="${x.id}">back to usual</button>`;
+    a += `<button class="linkbtn" data-a="editfrom" data-id="${x.id}">edit the usual ritual</button>`;
+  }
   return `<div class="more muted">${esc(other)}<div class="actions">${a}</div></div>`;
 }
 
 /* tasks */
 const SIG = {open:"•", done:"×", moved:">", dropped:"–"};
+const taskMark = t => t.status==="open"||t.status==="done" ? `<span class="bullet tick-${tickShape()} as-mark" aria-hidden="true" data-on="${t.status==="done"}">${tickSVG(t.id)}</span>` : SIG[t.status];
 const SIGNAME = {open:"open", done:"done", moved:"moved to tomorrow", dropped:"let go"};
 function tasksBlock(k, isToday){
   const list = S.tasks.filter(t=>t.date===k);
@@ -236,13 +292,13 @@ function tasksBlock(k, isToday){
   for(const t of list){
     h += `<li class="row task ${t.status}">
       <span class="time"></span>
-      <button class="sig" data-a="tasktoggle" data-id="${t.id}" aria-label="${esc(t.text)}: ${SIGNAME[t.status]}">${SIG[t.status]}</button>
+      <button class="sig" data-a="tasktoggle" data-id="${t.id}" aria-label="${esc(t.text)}: ${SIGNAME[t.status]}">${taskMark(t)}</button>
       <button class="intent" data-a="opentask" data-id="${t.id}" aria-expanded="${ui.taskOpen===t.id}"><span class="what">${esc(t.text)}</span>${t.from?` <span class="tinytag">moved from ${esc(DAYSHORT[isoDow(t.from)])}</span>`:""}</button>
       ${ui.taskOpen===t.id?`<div class="more"><div class="actions">
-        ${t.status!=="done"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="done">× done</button>`:""}
+        ${t.status!=="done"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="done">✓ done</button>`:""}
         ${t.status!=="moved"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="moved">&gt; tomorrow</button>`:""}
         ${t.status!=="dropped"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="dropped">– let go</button>`:""}
-        ${t.status!=="open"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="open">• reopen</button>`:""}
+        ${t.status!=="open"?`<button class="linkbtn" data-a="taskset" data-id="${t.id}" data-v="open">reopen</button>`:""}
         <button class="linkbtn" data-a="taskdel" data-id="${t.id}">remove</button>
       </div></div>`:""}
     </li>`;
@@ -251,7 +307,7 @@ function tasksBlock(k, isToday){
   if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
   h += `<form class="addline" data-a="addtask"><span class="plus" aria-hidden="true">•</span>
     <label class="sr" for="newtask">Add a task</label><input id="newtask" class="line" autocomplete="off" enterkeyhint="done" placeholder="add a task" maxlength="140"></form>`;
-  h += `<p class="key"><span>• open</span><span>× done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
+  h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
   return h;
 }
 
@@ -291,8 +347,17 @@ function renderWeek(){
         let cell;
         if(st) cell = `<span title="${st==="tiny"?"tiny version":"done"}">${wobblyBox(x.id+d, st==="tiny"?"tiny":"done")}<span class="sr">${st==="tiny"?"done, tiny":"done"}</span></span>`;
         else if(!appliesOn(x,d)) cell = `${wobblyBox(x.id+d,"na")}<span class="sr">not scheduled</span>`;
+        else if(skippedOn(x,d)) cell = `<span title="skipped that day">${wobblyBox(x.id+d,"na")}<span class="sr">skipped that day</span></span>`;
         else cell = `${wobblyBox(x.id+d, d>today?"future":"open")}<span class="sr">${d>today?"to come":"not ticked"}</span>`;
         h += `<td>${cell}</td>`;
+      }
+      h += `</tr>`;
+    }
+    for(const d of days) for(const x of dayExtra(d).filter(e=>e.section===sec)){
+      h += `<tr class="oneoff"><th class="label" scope="row" title="${esc(x.label)}, one-off">${esc(x.label)} <span class="daytag">${esc(DAYSHORT[isoDow(d)])}</span></th>`;
+      for(const c of days){
+        const st = c===d ? doneState(d,x.id) : null;
+        h += `<td>${c!==d ? `<span class="na">·</span>` : st ? wobblyBox(x.id+d, st==="tiny"?"tiny":"done") + `<span class="sr">done</span>` : wobblyBox(x.id+d, d>today?"future":"open") + `<span class="sr">${d>today?"to come":"not ticked"}</span>`}</td>`;
       }
       h += `</tr>`;
     }
@@ -302,7 +367,7 @@ function renderWeek(){
   h += `<tr><th class="label" scope="row">Low battery</th>${days.map(d=>`<td>${peekLog(d)&&peekLog(d).low?`<span class="num">lo</span>`:`<span class="na">·</span>`}</td>`).join("")}</tr>`;
   h += `<tr><th class="label" scope="row">Good things</th>${days.map(d=>{const g=peekLog(d)&&peekLog(d).close?peekLog(d).close.good.filter(s=>s&&s.trim()).length:0;return `<td class="num">${g||`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
   h += `</tbody></table>
-  <p class="legend">× done, small × tiny version (it counts), empty box still open, hatched not scheduled. Energy shades from pale to bright. No streaks, on purpose: see Why.</p>`;
+  <p class="legend">✓ done, small ✓ tiny version (it counts), empty box still open, hatched not scheduled or skipped. Energy shades from pale to bright. No streaks, on purpose: see Why.</p>`;
   app.innerHTML = h;
 }
 
@@ -317,7 +382,7 @@ function renderWhy(){
   <p class="cite">Gollwitzer, P. M. &amp; Sheeran, P. (2006). Implementation intentions and goal achievement: A meta-analysis of effects and processes. Advances in Experimental Social Psychology, 38, 69–119.</p>
 
   <h2>Tiny versions and low-battery days</h2>
-  <p>BJ Fogg's method anchors a new behaviour to something you already do ("After I…, I will…") and shrinks it until it's easy, like flossing one tooth or doing two push-ups. A low-battery day swaps in every tiny version, and a tiny version ticks the box in full. The aim is to keep the link between cue and action alive, not to hit a quota. Fogg pairs it with a small moment of celebration; here that's the × you draw.</p>
+  <p>BJ Fogg's method anchors a new behaviour to something you already do ("After I…, I will…") and shrinks it until it's easy, like flossing one tooth or doing two push-ups. A low-battery day swaps in every tiny version, and a tiny version ticks the box in full. The aim is to keep the link between cue and action alive, not to hit a quota. Fogg pairs it with a small moment of celebration; here that's the tick you draw.</p>
   <p class="cite">Fogg, B. J. (2019). Tiny Habits: The Small Changes That Change Everything. Houghton Mifflin Harcourt.</p>
 
   <h2>No streaks, and never miss twice</h2>
@@ -441,12 +506,20 @@ document.addEventListener("click", e=>{
   const a = b.dataset.a, id = b.dataset.id, v = b.dataset.v;
   if(a.startsWith("j-")){ e.preventDefault(); journalClick(a, b); return; }
   switch(a){
-    case "day": ui.day = addDays(ui.day, +b.dataset.n); ui.open=null; break;
+    case "day": ui.day = addDays(ui.day, +b.dataset.n); ui.open=null; ui.dayEdit=null; break;
     case "today": ui.day = todayKey(); break;
     case "low": { const L=dayLog(ui.day); L.low=!L.low; save(); break; }
+    case "tickstyle": S.settings.tick = v==="box" ? "box" : "circle"; save(); renderKeepScroll(); return;
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
-    case "openrow": ui.open = ui.open===id?null:id; break;
+    case "openrow": ui.open = ui.open===id?null:id; ui.dayEdit=null; break;
+    case "dayedit": ui.dayEdit = {k:ui.day, id}; ui.errors=null; break;
+    case "dayadd": ui.dayEdit = {k:ui.day, id:"new:"+v}; ui.open=null; ui.errors=null; break;
+    case "daycancel": ui.dayEdit = null; ui.errors=null; break;
+    case "dayskip": { const L=dayLog(ui.day); L.ov=L.ov||{}; L.ov[id]={...(L.ov[id]||{}), skip:true}; ui.open=null; save(); const x=S.habits.find(h=>h.id===id); toast(`Skipped ${x?x.label:"it"} ${dayWord(ui.day)}`); break; }
+    case "dayunskip": { const L=dayLog(ui.day); if(L.ov&&L.ov[id]){ delete L.ov[id].skip; if(!Object.keys(L.ov[id]).length) delete L.ov[id]; } save(); break; }
+    case "dayreset": { const L=dayLog(ui.day); if(L.ov) delete L.ov[id]; ui.open=null; save(); toast("Back to the usual"); break; }
+    case "dayrm": { const L=dayLog(ui.day); L.extra=(L.extra||[]).filter(x=>x.id!==id); delete L.done[id]; ui.open=null; save(); toast("Removed"); break; }
     case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.view="edit"; ui.setSec="rituals"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.pushState(null,"","#edit/rituals"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
     case "tasktoggle": { const t=S.tasks.find(x=>x.id===id); t.status = t.status==="open"?"done":"open"; save(); break; }
     case "opentask": ui.taskOpen = ui.taskOpen===id?null:id; break;
@@ -508,6 +581,29 @@ document.addEventListener("submit", e=>{
     const inp=f.querySelector("input"); const text=inp.value.trim(); if(!text) return;
     S.tasks.push({id:uid(), text, date:ui.day, status:"open"}); save(); render();
     const n=document.getElementById("newtask"); if(n) n.focus();
+  }
+  if(f.dataset.a==="daysave"){
+    const k=ui.day, id=f.dataset.id, g=n=>(f.elements[n].value||"").trim();
+    const val={time:g("time"), cue:g("cue"), action:g("action"), tiny:g("tiny")};
+    if(!val.time){ ui.errors="Add a time."; render(); return; }
+    if(!val.action){ ui.errors="Add what you'll do, the 'I…' part."; render(); return; }
+    const L=dayLog(k);
+    if(id.startsWith("new:")){
+      if(!val.cue) val.cue = "At "+fmtTime(val.time);
+      L.extra=L.extra||[]; L.extra.push({id:uid(), section:id.slice(4), label:val.action.split(" ").slice(0,3).join(" "), ...val});
+    } else {
+      const ex=(L.extra||[]).find(x=>x.id===id);
+      if(ex){ Object.assign(ex, val, {label:val.action.split(" ").slice(0,3).join(" ")}); }
+      else {
+        const h=S.habits.find(x=>x.id===id); if(!h) return;
+        const base={time:timeOn(h,k), cue:h.cue, action:h.action, tiny:h.tiny||""}, o={};
+        for(const n of DAY_FIELDS) if(val[n] && val[n]!==base[n]) o[n]=val[n];
+        L.ov=L.ov||{}; const skip=L.ov[id]&&L.ov[id].skip;
+        if(Object.keys(o).length) L.ov[id]={...o, ...(skip?{skip:true}:{})}; else if(skip) L.ov[id]={skip:true}; else delete L.ov[id];
+      }
+    }
+    ui.dayEdit=null; ui.open=null; ui.errors=null; save(); render(); toast(`Saved for ${dayWord(k).replace(/^on /,"")}`);
+    return;
   }
   if(f.dataset.a==="editsave"){
     readDraft(); const d=ui.draft;

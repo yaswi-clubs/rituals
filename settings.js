@@ -81,6 +81,9 @@ function appearanceScreen() {
     <h3 class="set-h">Ready-made looks</h3><div class="presets">${PRESETS.map(presetCard).join("")}</div>
     <h3 class="set-h">Colours and paper</h3>${swatchRow("look", "palette", L.palette)}${swatchRow("look", "paper", L.paper)}${swatchRow("look", "pattern", L.pattern)}
     <h3 class="set-h">Ink and handwriting</h3>${swatchRow("look", "ink", L.ink)}${swatchRow("look", "font", L.font)}${swatchRow("look", "size", L.size)}
+    <h3 class="set-h">Ticks</h3>
+    <div class="field"><span>Tick in a</span><div class="seg" role="group" aria-label="Tick style">
+      ${[["circle", "Circle"], ["box", "Box"]].map(([v, l]) => `<button data-a="tickstyle" data-v="${v}" aria-pressed="${tickShape() === v}">${l}</button>`).join("")}</div></div>
     <h3 class="set-h">Night</h3>
     <div class="field"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
       ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>
@@ -90,8 +93,8 @@ function appearanceScreen() {
 function lookPreview() {
   return `<div class="lookprev" aria-hidden="true"><div class="lookprev-page">
       <span class="tape morning lp-tape">Morning</span>
-      <div class="lp-row"><span class="lp-t">6:45</span><svg viewBox="0 0 24 24" class="lp-x"><path d="M5.2 5.6 C8.6 9 13.4 13.9 18.9 18.7"/><path d="M18.6 5.1 C14.8 9.2 10.1 14 5.4 18.9"/></svg><span><span class="cue">After I get up,</span> I do yoga.</span></div>
-      <div class="lp-row"><span class="lp-t">7:00</span><span class="lp-dot"></span><span><span class="cue">After yoga,</span> I sit for ten minutes.</span></div>
+      <div class="lp-row"><span class="lp-t">6:45</span><span class="bullet tick-${tickShape()} as-mark lp-x" data-on="true">${tickSVG("lp1")}</span><span><span class="cue">After I get up,</span> I do yoga.</span></div>
+      <div class="lp-row"><span class="lp-t">7:00</span><span class="bullet tick-${tickShape()} as-mark lp-x" data-on="false">${tickSVG("lp2")}</span><span><span class="cue">After yoga,</span> I sit for ten minutes.</span></div>
       <span class="lp-note">One miss changes nothing.</span><span class="tape evening lp-tape3">Evening</span>
     </div></div>`;
 }
