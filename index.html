@@ -715,6 +715,19 @@ body{font-family:var(--font)}
 .lib-when{font-size:12px; color:var(--pencil); margin-top:auto}
 .lib-panel{grid-column:1 / -1; padding:12px 14px 14px; border:1.5px dashed var(--ink-soft); border-radius:12px 16px 11px 15px; background:color-mix(in srgb, var(--paper) 92%, var(--hi))}
 .lib-panel > .brush{font-size:20px; margin:0 0 4px}
+.ix-sec{list-style:none}
+.ix-now{list-style:none; text-align:right; padding:6px 0 0}
+.ix-sec > details > summary{list-style:none}
+.ix-sec > details > summary::-webkit-details-marker{display:none}
+.ix-sum{display:grid; grid-template-columns:22px 1fr auto auto; align-items:baseline; gap:8px; min-height:48px; padding:14px 0 6px; cursor:pointer; border-bottom:1.5px solid var(--ink-soft)}
+.ix-sum::before{content:"›"; font-size:20px; line-height:1; color:var(--pencil); transition:transform .15s; justify-self:center}
+details[open] > .ix-sum::before{transform:rotate(90deg)}
+.ix-sum-t{font-size:19px; font-weight:700}
+.ix-sum-n{font-size:13px; color:var(--pencil)}
+.ix-sec .idx-items{margin:0 0 6px}
+.ix-year > details > .ix-sum .ix-sum-t{font-size:21px}
+.ix-year .ix-sec .ix-sum{border-bottom-width:1px; padding-left:8px}
+@media (prefers-reduced-motion: reduce){.ix-sum::before{transition:none}}
 .removed{margin-top:14px}
 .removed summary{cursor:pointer; color:var(--pencil); min-height:40px; display:flex; align-items:center}
 .removed .jrow{grid-template-columns:40px 1fr auto}

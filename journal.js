@@ -187,21 +187,66 @@ function renderJournal() {
 </li>` + slot(it.key, it.title);
     });
   } else {
-    // runs of ritual days read as one line
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      if (it.kind === "day") {
-        let j2 = i; while (j2 + 1 < items.length && items[j2 + 1].kind === "day" && items[j2 + 1].date === addDays(items[j2].date, 1)) j2++;
-        const run = items.slice(i, j2 + 1), a = run[0], z = run[run.length - 1];
-        const hasToday = run.some(x => x.date === today);
-        const fmt = d => parseKey(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-        const target = hasToday ? "day/" + today : a.pages[0].route;
-        h += `<li class="ix grp-rituals"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>`;
-        h += slot(z.key, z.title + "'s rituals");
-        i = j2; continue;
+    // Index entries in book order. Runs of ritual days read as one line.
+    const fmt = d => parseKey(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const build = splitMonths => {
+      const out = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (it.kind === "day") {
+          let j2 = i;
+          while (j2 + 1 < items.length && items[j2 + 1].kind === "day" && items[j2 + 1].date === addDays(items[j2].date, 1)
+            && (!splitMonths || items[j2 + 1].date.slice(0, 7) === it.date.slice(0, 7))) j2++;
+          const run = items.slice(i, j2 + 1), a = run[0], z = run[run.length - 1], hasToday = run.some(x => x.date === today);
+          const target = hasToday ? "day/" + today : a.pages[0].route;
+          out.push({ month: a.date.slice(0, 7), first: a.pages[0].route, last: z.pages[z.pages.length - 1].route, today: hasToday,
+            html: `<li class="ix grp-rituals"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>` + slot(z.key, z.title + "'s rituals") });
+          i = j2; continue;
+        }
+        const first = it.pages[0].route;
+        out.push({ month: it.kind === "front" ? null : (it.date || "").slice(0, 7), first, last: it.pages[it.pages.length - 1].route, today: false,
+          html: `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>` + slot(it.key, it.title) });
       }
-      const first = it.pages[0].route;
-      h += `<li class="ix grp-${groupFor(it)}"><a class="idx-row" href="#${first}"><span class="idx-ico">${iconFor(it)}</span><span class="idx-t">${esc(it.title)}<span class="idx-sub">${esc(it.sub || "")}</span></span><span class="idx-p">p. ${pno(first)}</span></a></li>` + slot(it.key, it.title);
+      // front pages belong with whatever is around them
+      let prev = null; for (const e of out) { if (e.month && /^\d{4}-\d{2}$/.test(e.month)) prev = e.month; else e.month = prev; }
+      return out;
+    };
+    let entries = build(false);
+    const months = new Set(entries.map(e => e.month).filter(Boolean));
+    // One phone screen holds about a dozen rows. Past that, month headings help you scan;
+    // past two screens, months away from now fold away; across years, past years fold too.
+    const IX_HEAD = 12, IX_FOLD = 24;
+    if (entries.length <= IX_HEAD || months.size < 2) h += entries.map(e => e.html).join("");
+    else {
+      entries = build(true);
+      const fold = entries.length > IX_FOLD, cur = today.slice(0, 7), next = shiftMonth(cur, 1), curY = today.slice(0, 4);
+      const years = new Set(entries.map(e => (e.month || "").slice(0, 4)).filter(Boolean));
+      const secs = [];
+      for (const e of entries) { const last = secs[secs.length - 1]; if (last && last.month === e.month) last.rows.push(e); else secs.push({ month: e.month, rows: [e] }); }
+      const open = (key, dflt) => ui.ixOpen && key in ui.ixOpen ? ui.ixOpen[key] : dflt;
+      const pages = rows => { const a = pno(rows[0].first), z = pno(rows[rows.length - 1].last); return a && z && a !== z ? `pp. ${a}–${z}` : a ? `p. ${a}` : ""; };
+      const monthName = m => parseKey(m + "-01").toLocaleDateString("en-GB", years.size > 1 || m.slice(0, 4) !== curY ? { month: "long", year: "numeric" } : { month: "long" });
+      const secHtml = sec => {
+        if (!sec.month) return sec.rows.map(e => e.html).join("");
+        const k = "m" + sec.month, isNow = sec.month === cur || sec.rows.some(e => e.today);
+        const isOpen = open(k, !fold || isNow || sec.month === next);
+        return `<li class="ix-sec ${isNow ? "is-now" : ""}"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="${k}" aria-expanded="${isOpen}">
+          <span class="ix-sum-t">${esc(monthName(sec.month))}${isNow ? ` <span class="todaytag">now</span>` : ""}</span><span class="ix-sum-n">${sec.rows.length} ${sec.rows.length === 1 ? "entry" : "entries"}</span><span class="idx-p">${pages(sec.rows)}</span></summary>
+          ${isOpen ? `<ol class="idx idx-items">${sec.rows.map(e => e.html).join("")}</ol>` : ""}</details></li>`;
+      };
+      const firstDated = secs.findIndex(sec => sec.month), nowAt = secs.findIndex(sec => sec.month === cur || sec.rows.some(e => e.today));
+      // fold whole years other than this one once the index is long and spans years
+      for (let x = 0; x < secs.length;) {
+        if (fold && x === firstDated && nowAt - firstDated > 3) h += `<li class="ix-now"><button class="linkbtn" data-a="j-ixnow">Go to this month</button></li>`;
+        const y = (secs[x].month || "").slice(0, 4);
+        if (!fold || years.size < 2 || !y || y === curY || y === next.slice(0, 4)) { h += secHtml(secs[x]); x++; continue; }
+        let z = x; while (z + 1 < secs.length && (secs[z + 1].month || "").slice(0, 4) === y) z++;
+        const group = secs.slice(x, z + 1), rows = group.flatMap(g => g.rows), k = "y" + y, isOpen = open(k, false);
+        h += `<li class="ix-sec ix-year"><details ${isOpen ? "open" : ""}><summary class="ix-sum" data-a="j-ixsec" data-v="${k}" aria-expanded="${isOpen}">
+          <span class="ix-sum-t">${y}</span><span class="ix-sum-n">${group.length} ${group.length === 1 ? "month" : "months"}, ${rows.length} ${rows.length === 1 ? "entry" : "entries"}</span><span class="idx-p">${pages(rows)}</span></summary>
+          ${isOpen ? `<ol class="idx idx-items">${group.map(secHtml).join("")}</ol>` : ""}</details></li>`;
+        x = z + 1;
+      }
     }
   }
   h += `</ol>`;
@@ -579,6 +624,9 @@ function journalClick(a, el) {
       ui.libFrom = route; ui.libPick = null; ui.view = "library"; history.pushState(null, "", "#library"); render(); window.scrollTo(0, 0); return true;
     }
     case "j-inspos": ui.insert.pos = el.dataset.v; break;
+    case "j-ixnow": { const sec = el.closest(".leaf, main") && el.closest(".leaf, main").querySelector(".ix-sec.is-now");
+      if (sec) sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return true; }
+    case "j-ixsec": { const det = el.closest("details"); ui.ixOpen = ui.ixOpen || {}; ui.ixOpen[el.dataset.v] = !(det && det.open); break; }
     case "j-insert-at": {
       const key = el.dataset.v, item = allItems().find(i => i.key === key);
       ui.insert = { after: key, title: item ? item.title + (item.kind === "day" ? "'s rituals" : "") : "", pos: el.dataset.pos || "after" };
