@@ -105,14 +105,15 @@ function lookPreview() {
 
 /* ---------- cover ---------- */
 function coverScreen() {
-  const C = cover(), t = S.settings.titlepage || {};
+  const C = cover(), t = S.settings.titlepage || {}, uses = k => (COVER_USES[C.design] || COVER_USES.foil).includes(k);
   return `<h1>Cover and title page</h1><p class="muted">The cover is the outside of the journal. The title page is the first page inside it.</p>
     <div class="set-sticky cover-sticky"><div class="coverprev">${coverFace(true)}</div></div>
+    <h3 class="set-h">Design</h3>${coverDesignPicker()}
     <h3 class="set-h">Words</h3>
     <div class="two"><label class="field"><span>Title</span><input class="line" data-coverf="title" value="${esc(C.title)}" maxlength="28"></label>
     <label class="field"><span>Under the title</span><input class="line" data-coverf="sub" value="${esc(C.sub)}" placeholder="${new Date().getFullYear()}" maxlength="28"></label></div>
-    <h3 class="set-h">Material</h3>${swatchRow("cover", "colour", C.colour)}${swatchRow("cover", "texture", C.texture)}
-    <h3 class="set-h">Details</h3>${swatchRow("cover", "emblem", C.emblem)}${swatchRow("cover", "band", C.band)}
+    <h3 class="set-h">Material</h3>${swatchRow("cover", "colour", C.colour)}${uses("texture") ? swatchRow("cover", "texture", C.texture) : ""}${uses("foil") ? coverFoilRow(C.foil) : ""}
+    <h3 class="set-h">Details</h3>${uses("emblem") ? swatchRow("cover", "emblem", C.emblem) : ""}${swatchRow("cover", "band", C.band)}${swatchRow("cover", "ribbon", C.ribbon)}
     <h3 class="set-h">When the journal opens</h3>
     <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, even when opened from a link to today</label>
     <h3 class="set-h">Title page</h3>

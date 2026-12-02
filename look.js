@@ -96,10 +96,10 @@ function swatchRow(group, key, cur, kind) {
     if (key === "palette") face = `<i class="trio">${o.a.map(c => `<b style="background:${c}"></b>`).join("")}</i>`;
     else if (key === "paper" || key === "night") face = `<i class="chip" style="background:${o.c}"></i>`;
     else if (key === "ink") face = `<i class="chip" style="background:${o.day}"></i>`;
-    else if (key === "colour" || key === "band") face = o ? `<i class="chip" style="background:${o}"></i>` : `<i class="chip none"></i>`;
+    else if (key === "colour" || key === "band" || key === "ribbon") face = o ? `<i class="chip" style="background:${o}"></i>` : `<i class="chip none"></i>`;
     else if (key === "font") face = `<i class="fontface" style="font-family:${o.family}, cursive">Aa</i>`;
     else if (key === "emblem") face = v === "none" ? "" : `<i class="emb">${STICKER_BY_ID[v === "moon" ? "moon" : v].svg}</i>`;
-    if (key === "colour") name = v; if (key === "band") name = v;
+    if (key === "colour" || key === "band" || key === "ribbon") name = v;
     return `<button data-${group}="${key}" data-v="${v}" aria-pressed="${cur === v}" title="${esc(cap(name))}">${face}<span>${esc(cap(name))}</span></button>`;
   }).join("")}</div></div>`;
 }
@@ -128,16 +128,7 @@ function coverSection() {
     ${swatchRow("cover", "colour", C.colour)}${swatchRow("cover", "texture", C.texture)}${swatchRow("cover", "emblem", C.emblem)}${swatchRow("cover", "band", C.band)}
     <label class="checkrow"><input type="checkbox" data-coverf="openOnCover" ${C.openOnCover ? "checked" : ""}> Show the cover first, even when opened from a link to today</label>`;
 }
-function coverFace(preview) {
-  const C = cover(), band = COVER.band.opts[C.band];
-  const emblem = C.emblem === "none" ? "" : `<div class="cover-emboss" aria-hidden="true">${C.emblem === "moon" ? coverMark() : STICKER_BY_ID[C.emblem].svg}</div>`;
-  return `<div class="cover-face tex-${C.texture}${preview ? " is-preview" : ""}" style="--cover:${COVER.colour.opts[C.colour]}">
-    ${band ? `<div class="cover-band" aria-hidden="true" style="--band:${band}"></div>` : ""}
-    ${emblem}<${preview ? "p" : "h1"} class="cover-title">${esc(C.title || "Rituals")}</${preview ? "p" : "h1"}>
-    <p class="cover-sub">${esc(C.sub || String(new Date().getFullYear()))}</p>
-    ${preview ? "" : `<button class="cover-open" data-flip="1">Open the journal</button><a class="cover-custom" href="#edit">customise</a>`}
-  </div>`;
-}
+function coverFace(preview) { return coverDesignFace(preview); }   // drawn in cover-designs.js
 
 /* ---------- the title page inside the cover ---------- */
 function renderTitlePage() {
