@@ -226,6 +226,7 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+.sketch-box{min-height:220px; border:1px solid var(--divider); border-radius:10px; padding:10px 12px}
 .ps-jset{display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; column-gap:10px; align-items:center; min-height:52px; padding:6px 2px; color:var(--ink); text-decoration:none}
 .ps-jset-t{font-weight:700; font-size:16px} .ps-jset .small{grid-column:1} .ps-jset-go{grid-row:1 / span 2; grid-column:2; font-size:24px; color:var(--pencil)}
 /* ---------- cover designs ---------- */
@@ -791,7 +792,7 @@ body{font-family:var(--font)}
 .ix{position:relative; background:transparent; transition:transform .15s}
 .ix::before{content:""; position:absolute; left:-10px; top:14px; bottom:14px; width:4px; border-radius:2px; background:var(--rule)}
 .ix.grp-rituals::before{background:var(--marigold)} .ix.grp-planning::before{background:var(--marigold)} .ix.grp-trackers::before{background:var(--sage)}
-.ix.grp-reflection::before{background:var(--lilac)} .ix.grp-lists::before{background:var(--marigold)} .ix.grp-colouring::before{background:var(--lilac)}
+.ix.grp-reflection::before{background:var(--lilac)} .ix.grp-lists::before{background:var(--marigold)} .ix.grp-colouring::before{background:var(--lilac)} .ix.grp-travel::before{background:var(--sky, #8DB6E2)}
 .arranging .ix{display:grid; grid-template-columns:36px 1fr auto; align-items:center; background:var(--paper)}
 .arranging .idx-row.is-static{border-bottom:1px solid var(--divider)}
 .ix-handle{width:36px; height:48px; display:grid; place-items:center; color:var(--ink-faint); cursor:grab; touch-action:none; font-size:16px; letter-spacing:-3px; user-select:none}

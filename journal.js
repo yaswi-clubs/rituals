@@ -5,7 +5,7 @@
    period: "" | "YYYY-MM-DD" (day) | "W:YYYY-MM-DD" (week, Monday) | "YYYY-MM" | "YYYY"
    ========================================================= */
 
-const COLLECTIONS = ["Planning", "Trackers", "Reflection", "Lists"];
+const COLLECTIONS = ["Planning", "Trackers", "Reflection", "Lists", "Travel"];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const MOOD_SCALE = [
   { v: 5, label: "bright", c: "#EDB24A" },
@@ -99,7 +99,7 @@ const TEMPLATES = [
   T("goals", "Lists", "Goals", "Goals with a by-when and the first steps.", "c-sun", "year", [
     { k: "t", type: "table", cols: [{ k: "goal", label: "Goal", type: "text" }, { k: "by", label: "By when", type: "text" }, { k: "done", label: "Done", type: "check" }] },
     { k: "why", type: "area", label: "Why these matter", rows: 3 }]),
-  T("packing", "Lists", "Packing list", "A reusable list for trips.", "c-washi-check", "", [
+  T("packing", "Travel", "Packing list", "A reusable list for trips.", "c-suitcase", "", [
     { k: "clothes", type: "checklist", tape: "marigold", label: "Clothes", seed: ["Tops", "Trousers", "Jumper", "Pyjamas", "Shoes"] },
     { k: "wash", type: "checklist", tape: "lilac", label: "Wash bag", seed: ["Toothbrush", "Toothpaste", "Skincare"] },
     { k: "tech", type: "checklist", tape: "sage", label: "Tech and documents", seed: ["Chargers", "Passport", "Tickets", "Cards"] }]),
@@ -107,8 +107,29 @@ const TEMPLATES = [
     { k: "m", type: "months", fixed: true }]),
   T("wishlist", "Lists", "Wishlist", "Things you'd like, and whether you got them.", "c-heart", "", [
     { k: "t", type: "table", cols: [{ k: "item", label: "Item", type: "text" }, { k: "price", label: "Price", type: "text" }, { k: "got", label: "Got it", type: "check" }] }]),
-  T("places", "Lists", "Places to go", "Places to visit, and why.", "mountain", "", [
+  T("places", "Travel", "Places to go", "Places to visit, and why.", "c-mappin", "", [
     { k: "t", type: "table", cols: [{ k: "place", label: "Place", type: "text" }, { k: "why", label: "Why", type: "text" }, { k: "been", label: "Been", type: "check" }] }]),
+  // travel
+  T("trip", "Travel", "Trip planner", "Where, when, what's booked, and what to sort before you go.", "c-plane", "", [
+    { k: "where", type: "text", label: "Where to", ph: "the place, or places" },
+    { k: "when", type: "text", label: "When", ph: "dates" },
+    { k: "book", type: "table", label: "Bookings", cols: [{ k: "what", label: "What", type: "text" }, { k: "ref", label: "Reference", type: "text" }, { k: "done", label: "Booked", type: "check" }] },
+    { k: "before", type: "checklist", tape: "marigold", label: "Before we go", seed: ["Book travel", "Book somewhere to stay", "Travel insurance", "Check passports and visas", "Arrange care for pets or plants", "Set an out-of-office"] },
+    { k: "notes", type: "area", label: "Notes", rows: 3 }]),
+  T("itinerary", "Travel", "Itinerary", "Day by day: the plan and where you'll be.", "c-mappin", "", [
+    { k: "t", type: "table", cols: [{ k: "day", label: "Day", type: "text" }, { k: "plan", label: "Plan", type: "text" }, { k: "where", label: "Where", type: "text" }, { k: "done", label: "Done", type: "check" }] }]),
+  T("tripbudget", "Travel", "Trip budget", "What it costs, and what's paid.", "c-suitcase", "", [
+    { k: "budget", type: "text", label: "Budget", ph: "how much in total" },
+    { k: "t", type: "table", cols: [{ k: "item", label: "Item", type: "text" }, { k: "cost", label: "Cost", type: "text" }, { k: "paid", label: "Paid", type: "check" }] },
+    { k: "spent", type: "text", label: "Spent so far" }]),
+  T("travelday", "Travel", "Travel day", "A day away: where you were, the highlights, and a sketch.", "c-camera", "day", [
+    { k: "where", type: "text", label: "Where I am", ph: "town, city, or somewhere in between" },
+    { k: "high", type: "bullets", tape: "sage", label: "Highlights" },
+    { k: "ate", type: "text", label: "Best thing I ate" },
+    { k: "sketch", type: "sketch", label: "Sketch, or stick a ticket here", ph: "Draw here with the Pencil, or add a sticker" },
+    { k: "felt", type: "rating", label: "How was today?" }]),
+  T("visited", "Travel", "Places I've been", "Everywhere you've been, and how you'd rate it.", "mountain", "", [
+    { k: "t", type: "table", cols: [{ k: "place", label: "Place", type: "text" }, { k: "when", label: "When", type: "text" }, { k: "stars", label: "Rating", type: "stars" }] }]),
 ];
 const TPL = Object.fromEntries(TEMPLATES.map(t => [t.id, t]));
 
@@ -435,6 +456,7 @@ function blockShell(p, b) {
 const SIGS = ["open", "done", "moved", "dropped"];
 const fid = (p, b, ...rest) => `data-p="${p.id}" data-b="${b.k}"` + rest.map((v, i) => ` data-${["i", "f"][i]}="${esc(v)}"`).join("");
 const BLOCKS = {
+  sketch: (p, b) => `<div class="sketch-box"><p class="small faint">${esc(b.ph || "")}</p></div>`,
   text: (p, b) => `<input class="line" ${fid(p, b)} data-jt="text" value="${esc(D(p, b.k, ""))}" placeholder="${esc(b.ph || "")}" maxlength="200">`,
   area: (p, b) => `<textarea class="line area" ${fid(p, b)} data-jt="text" rows="${b.rows || 3}" placeholder="${esc(b.ph || "")}">${esc(D(p, b.k, ""))}</textarea>`,
 
