@@ -72,7 +72,7 @@ const STICKER_SETS = {
 };
 const STICKER_BY_ID = {};
 for (const set of Object.values(STICKER_SETS)) for (const [id, name, svg] of set.items) STICKER_BY_ID[id] = { id, name, svg };
-const isWide = id => /washi/.test(id);
+const isWide = id => /washi|lights/.test(id);
 
 /* ---------- placement engine ---------- */
 const stk = { key: null, sel: null, drawer: false, style: "both" };
@@ -204,7 +204,10 @@ function stickerGroups() {
   const groups = [];
   const recent = (S.settings.recentStk || []).map(id => pool.find(x => x.id === id)).filter(Boolean);
   if (recent.length) groups.push(["recent", "Recent", recent]);
-  for (const [k, name] of STICKER_THEMES) { const items = pool.filter(x => x.theme === k); if (items.length) groups.push([k, name, items]); }
+  // this season's stickers come first, after Recent
+  const now = typeof seasonNow === "function" ? seasonNow() : null;
+  const themes = STICKER_THEMES.slice().sort((a, b) => (b[0] === now) - (a[0] === now));
+  for (const [k, name] of themes) { const items = pool.filter(x => x.theme === k); if (items.length) groups.push([k, k === now ? name + " (now)" : name, items]); }
   return groups;
 }
 function jumpTheme(k) {
