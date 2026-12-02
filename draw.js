@@ -11,10 +11,12 @@ const TOOLS = {
   pen:         { name: "Fineliner",   sizes: [1.6, 2.6, 4],  o: 1,   opts: { thinning: 0.55, smoothing: 0.55, streamline: 0.45 } },
   marker:      { name: "Marker",      sizes: [5, 8, 12],     o: 0.92, opts: { thinning: 0.15, smoothing: 0.6, streamline: 0.55 } },
   highlighter: { name: "Highlighter", sizes: [12, 18, 26],   o: 0.38, opts: { thinning: 0, smoothing: 0.7, streamline: 0.6, start: { cap: false }, end: { cap: false } } },
-  eraser:      { name: "Eraser",      sizes: [10, 18, 30] },
+  eraser:      { name: "Eraser",      sizes: [5, 12, 26] },
 };
 const U_PER_PX_REF = 1000 / 480;   // sizes are designed for a 480px-wide page
 const drw = { on: false, tool: "pen", colour: PEN_COLOURS[0], size: 1, undo: {} };
+// "part" rubs out only what's under the eraser; "whole" lifts the whole line it touches
+const eraseMode = () => (S.settings.eraseMode === "whole" ? "whole" : "part");
 
 function inkList(key) { return (S.ink[key] = S.ink[key] || []); }
 function strokePath(st) {
@@ -79,7 +81,7 @@ document.addEventListener("pointerdown", e => {
   e.preventDefault();
   try { svg.setPointerCapture(e.pointerId); } catch (_) {}
   const key = svg.dataset.key, [x, y] = toUnits(svg, e);
-  if (drw.tool === "eraser") { live = { svg, key, erase: true, removed: [] }; eraseAt(x, y); return; }
+  if (drw.tool === "eraser") { live = { svg, key, erase: true, before: inkList(key).slice(), changed: false, last: [x, y] }; eraseAt(x, y); eraseShow(svg, x, y); paintErase(); return; }
   const real = e.pointerType === "pen" && e.pressure > 0;
   live = { svg, key, st: { t: drw.tool, c: drw.colour, s: drw.size, p: [x, y, Math.round((real ? e.pressure : 0.5) * 100)], real } };
   live.el = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -91,11 +93,17 @@ document.addEventListener("pointermove", e => {
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of (evs.length ? evs : [e])) {
     const [x, y] = toUnits(live.svg, ev);
-    if (live.erase) { eraseAt(x, y); continue; }
+    if (live.erase) {
+      // follow the whole path of the eraser, even on a fast swipe
+      const [lx, ly] = live.last, d = Math.hypot(x - lx, y - ly), step = Math.max(2, eraserR() / 2), n = Math.ceil(d / step);
+      for (let k = 1; k <= n; k++) eraseAt(lx + (x - lx) * k / n, ly + (y - ly) * k / n);
+      live.last = [x, y]; eraseShow(live.svg, x, y); continue;
+    }
     const p = live.st.p; if (Math.abs(p[p.length - 3] - x) + Math.abs(p[p.length - 2] - y) < 2) continue;
     p.push(x, y, Math.round((live.st.real ? ev.pressure : 0.5) * 100));
   }
-  if (!live.erase && !live.raf) live.raf = requestAnimationFrame(() => { live && (live.raf = 0, drawLive()); });
+  if (live.erase) { paintErase(); return; }
+  if (!live.raf) live.raf = requestAnimationFrame(() => { live && (live.raf = 0, drawLive()); });
 });
 function drawLive() {
   const T = TOOLS[live.st.t];
@@ -105,7 +113,11 @@ function drawLive() {
 function endStroke() {
   if (!live) return;
   const l = live; live = null;
-  if (l.erase) { if (l.removed.length) pushUndo(l.key, { type: "erase", items: l.removed }); return; }
+  if (l.erase) {
+    if (l.raf) cancelAnimationFrame(l.raf);
+    if (l.changed) { save(); pushUndo(l.key, { type: "replace", before: l.before }); }
+    rerenderInk(l.svg); return;
+  }
   if (l.st.p.length >= 3) {
     if (!l.st.real) delete l.st.real;
     const list = inkList(l.key); list.push(l.st); pushUndo(l.key, { type: "add", item: l.st });
@@ -116,15 +128,74 @@ function endStroke() {
 document.addEventListener("pointerup", endStroke);
 document.addEventListener("pointercancel", endStroke);
 
-function eraseAt(x, y) {
-  const list = inkList(live.key), r = TOOLS.eraser.sizes[drw.size] * U_PER_PX_REF;
-  let hit = false;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const p = list[i].p, pad = r + TOOLS[list[i].t].sizes[list[i].s] * U_PER_PX_REF / 2;
-    for (let j = 0; j < p.length; j += 3) if (Math.hypot(p[j] - x, p[j + 1] - y) < pad) { live.removed.push({ item: list[i], at: i }); list.splice(i, 1); hit = true; break; }
-  }
-  if (hit) { save(); rerenderInk(live.svg); }
+const eraserR = () => TOOLS.eraser.sizes[drw.size] * U_PER_PX_REF;
+const halfW = st => (TOOLS[st.t] || TOOLS.pen).sizes[st.s] * U_PER_PX_REF / 2;
+const bboxes = new WeakMap();
+function bboxOf(st) {
+  let b = bboxes.get(st); if (b) return b;
+  const p = st.p; b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let j = 0; j < p.length; j += 3) { if (p[j] < b[0]) b[0] = p[j]; if (p[j + 1] < b[1]) b[1] = p[j + 1]; if (p[j] > b[2]) b[2] = p[j]; if (p[j + 1] > b[3]) b[3] = p[j + 1]; }
+  bboxes.set(st, b); return b;
 }
+// Add points along any part of the line near the eraser, so a cut lands where the eraser is,
+// not at the nearest point the pen happened to record. The rest of the line is left exactly as drawn.
+function densifyNear(p, x, y, reach, step) {
+  const out = [p[0], p[1], p[2]];
+  for (let j = 3; j < p.length; j += 3) {
+    const ax = p[j - 3], ay = p[j - 2], ap = p[j - 1], bx = p[j], by = p[j + 1], bp = p[j + 2];
+    const len = Math.hypot(bx - ax, by - ay);
+    if (len > step) {
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (len * len)));
+      if (Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y) < reach) {
+        const n = Math.ceil(len / step);
+        for (let k = 1; k < n; k++) out.push(Math.round(ax + (bx - ax) * k / n), Math.round(ay + (by - ay) * k / n), Math.round(ap + (bp - ap) * k / n));
+      }
+    }
+    out.push(bx, by, bp);
+  }
+  return out;
+}
+function eraseAt(x, y) {
+  const list = inkList(live.key), R = eraserR(), whole = eraseMode() === "whole";
+  for (let i = list.length - 1; i >= 0; i--) {
+    const st = list[i], pad = R + halfW(st), b = bboxOf(st);
+    if (x < b[0] - pad || x > b[2] + pad || y < b[1] - pad || y > b[3] + pad) continue;
+    if (whole) {
+      const p = st.p; for (let j = 0; j < p.length; j += 3) if (Math.hypot(p[j] - x, p[j + 1] - y) < pad) { list.splice(i, 1); live.changed = true; break; }
+      continue;
+    }
+    // partial: the ink under the eraser goes, the rest of the line splits into pieces
+    const cut = R + halfW(st) * 0.6;
+    const p = densifyNear(st.p, x, y, cut + 8, Math.max(1.5, Math.min(R, halfW(st) + 2) / 2));
+    const parts = []; let run = [], any = false;
+    for (let j = 0; j < p.length; j += 3) {
+      if (Math.hypot(p[j] - x, p[j + 1] - y) < cut) { any = true; if (run.length) parts.push(run); run = []; }
+      else run.push(p[j], p[j + 1], p[j + 2]);
+    }
+    if (run.length) parts.push(run);
+    if (!any) continue;
+    const keep = parts.filter(r => r.length >= 6 || (r.length === 3 && st.p.length === 3)).map(r => { const n = { ...st, p: r }; return n; });
+    list.splice(i, 1, ...keep); live.changed = true;
+  }
+}
+function paintErase() {
+  if (!live || live.raf) return;
+  live.raf = requestAnimationFrame(() => { if (!live) return; live.raf = 0; const c = live.svg.querySelector(".erase-ring"); rerenderInk(live.svg); if (c) live.svg.querySelector(".ink-live").appendChild(c); });
+}
+// A circle that shows exactly how much the eraser will take
+function eraseShow(svg, x, y) {
+  let c = svg.querySelector(".erase-ring");
+  if (!c) { c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("class", "erase-ring"); svg.querySelector(".ink-live").appendChild(c); }
+  c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", eraserR());
+}
+function eraseHide() { document.querySelectorAll(".erase-ring").forEach(c => c.remove()); }
+// hover preview for Pencil hover and mouse
+document.addEventListener("pointermove", e => {
+  if (!drw.on || drw.tool !== "eraser" || live || e.pointerType === "touch") return;
+  const svg = e.target.closest && e.target.closest(".ink-layer");
+  if (!svg) { eraseHide(); return; }
+  const [x, y] = toUnits(svg, e); eraseShow(svg, x, y);
+});
 function rerenderInk(svg) { const key = svg.dataset.key; svg.querySelector(".ink-done").innerHTML = (S.ink[key] || []).map(strokeEl).join(""); svg.querySelector(".ink-live").innerHTML = ""; }
 
 /* ---------- undo (this session) ---------- */
@@ -134,6 +205,7 @@ function undoInk() {
   const key = lastInkKey, stack = key && drw.undo[key]; if (!stack || !stack.length) return;
   const act = stack.pop(), list = inkList(key);
   if (act.type === "add") { const i = list.lastIndexOf(act.item); if (i >= 0) list.splice(i, 1); }
+  else if (act.type === "replace") S.ink[key] = act.before.slice();
   else act.items.slice().reverse().forEach(r => list.splice(Math.min(r.at, list.length), 0, r.item));
   save(); document.querySelectorAll(`.ink-layer[data-key="${key}"]`).forEach(rerenderInk); renderToolbar();
 }
@@ -150,7 +222,7 @@ function setDrawing(on) {
   document.body.classList.toggle("drawing", on);
   document.querySelectorAll(".ink-layer").forEach(setInkTouch);
   const tab = document.getElementById("drawtab"); if (tab) tab.setAttribute("aria-pressed", on);
-  if (on) { closeDrawer(); stk.sel = null; refreshStickers(); }
+  if (on) { closeDrawer(); stk.sel = null; refreshStickers(); } else eraseHide();
   renderToolbar();
 }
 function renderToolbar() {
@@ -163,10 +235,13 @@ function renderToolbar() {
       <button data-pen="undo" class="pen-word" ${canUndo ? "" : "disabled"}>undo</button>
       <button data-pen="done" class="pen-word pen-done">done</button></div>
     <div class="pen-row">
-      <div class="pen-colours" role="group" aria-label="Colour">${PEN_COLOURS.map(c =>
-        `<button data-pen="colour" data-v="${c}" aria-pressed="${drw.colour === c}" aria-label="Colour ${c}" style="--sw:${c}" ${drw.tool === "eraser" ? "disabled" : ""}></button>`).join("")}</div>
+      ${drw.tool === "eraser"
+        ? `<div class="seg pen-erase" role="group" aria-label="Eraser rubs out">${[["part", "Part of a line"], ["whole", "Whole line"]].map(([v, l]) =>
+            `<button data-pen="emode" data-v="${v}" aria-pressed="${eraseMode() === v}">${l}</button>`).join("")}</div>`
+        : `<div class="pen-colours" role="group" aria-label="Colour">${PEN_COLOURS.map(c =>
+            `<button data-pen="colour" data-v="${c}" aria-pressed="${drw.colour === c}" aria-label="Colour ${c}" style="--sw:${c}"></button>`).join("")}</div>`}
       <div class="pen-sizes" role="group" aria-label="Size">${[0, 1, 2].map(i =>
-        `<button data-pen="size" data-v="${i}" aria-pressed="${drw.size === i}" aria-label="Size ${i + 1}"><i style="width:${5 + i * 5}px;height:${5 + i * 5}px"></i></button>`).join("")}</div>
+        `<button data-pen="size" data-v="${i}" aria-pressed="${drw.size === i}" aria-label="${drw.tool === "eraser" ? ["Small", "Medium", "Large"][i] + " eraser" : "Size " + (i + 1)}"><i class="${drw.tool === "eraser" ? "ring" : ""}" style="width:${drw.tool === "eraser" ? [6, 12, 22][i] : 5 + i * 5}px;height:${drw.tool === "eraser" ? [6, 12, 22][i] : 5 + i * 5}px"></i></button>`).join("")}</div>
       <button data-pen="pencil" class="pen-word pen-small" aria-pressed="${!!S.settings.pencilOnly}" title="When on, only Apple Pencil draws and fingers scroll">Pencil only</button>
     </div>`;
 }
@@ -177,7 +252,8 @@ document.addEventListener("click", e => {
   e.stopPropagation();
   const v = b.dataset.v;
   switch (b.dataset.pen) {
-    case "tool": drw.tool = v; break;
+    case "tool": drw.tool = v; if (v !== "eraser") eraseHide(); break;
+    case "emode": S.settings.eraseMode = v; save(); break;
     case "colour": drw.colour = v; if (drw.tool === "eraser") drw.tool = "pen"; break;
     case "size": drw.size = +v; break;
     case "undo": undoInk(); return;

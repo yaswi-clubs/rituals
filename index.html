@@ -226,6 +226,10 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+.erase-ring{fill:color-mix(in srgb, var(--paper) 35%, transparent); stroke:var(--ink-soft); stroke-width:1.6; stroke-dasharray:4 3; vector-effect:non-scaling-stroke; pointer-events:none}
+.pen-erase{flex:1}
+.pen-erase button{min-height:38px; font-size:14px}
+.pen-sizes i.ring{background:transparent !important; border:1.5px solid currentColor}
 .toast-act{margin-left:10px; background:transparent; border:0; border-bottom:1.5px solid currentColor; color:inherit; font:inherit; font-weight:700; padding:2px 0; cursor:pointer}
 .bin-row{flex-wrap:wrap}
 .bin-t{flex:1; display:flex; flex-direction:column; min-width:0}
