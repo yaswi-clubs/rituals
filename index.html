@@ -983,6 +983,30 @@ body.drawing .leaf-settings{display:none}
 .ps-spot{text-align:left; border:0; background:transparent; min-height:44px; padding:6px 10px; border-radius:8px; color:var(--ink); font-size:15px}
 .ps-spot:hover,.ps-spot:focus-visible{background:var(--hi)}
 .ps-spot:disabled{opacity:.4}
+
+/* ritual form: one sentence, mostly taps */
+.rf .rf-prev{display:flex; gap:12px; margin:4px 0 2px; padding:10px 12px; border:1px dashed var(--rule); border-radius:10px; font-size:15.5px; line-height:1.45}
+.rf .rf-prev .intent{padding:0; min-height:0}
+.rf .rf-pt{flex:none; color:var(--ink-soft); font-variant-numeric:tabular-nums}
+.rf .rf-prev small{display:block; margin-top:2px; font-size:13.5px; color:var(--ink-soft)}
+.rf-when{display:grid; grid-template-columns:6.6em 1fr; gap:14px; align-items:end}
+.rf-time{width:100%}
+.rf-chips{display:flex; gap:6px; overflow-x:auto; padding:8px 1px 2px; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+.rf-chips::-webkit-scrollbar{display:none}
+.rf-chips:empty{display:none}
+.rf-chip{min-height:34px}
+.rf-chip.rf-lib{max-width:78vw; overflow:hidden; text-overflow:ellipsis}
+.rf-chip.rf-lib b{font-weight:600}
+.rf-chip.rf-lib span{color:var(--ink-soft)}
+.rf-hint{margin:4px 0 0}
+.rf-days{flex-wrap:nowrap}
+.rf-days button{flex:1 1 0; padding:0 4px; font-size:14.5px; white-space:nowrap}
+.rf .days{margin-top:8px}
+.rf-wk{display:grid; grid-template-columns:8em auto; gap:14px; align-items:end}
+.rf-wk .linkbtn{padding-bottom:12px; justify-self:start}
+.rf-line{margin:10px 0 0}
+.rf-meta{margin:14px 0 0; font-size:14px; color:var(--ink-soft)}
+.rf-more{margin-top:2px}
 </style>
 </head>
 <body>
@@ -1014,6 +1038,7 @@ body.drawing .leaf-settings{display:none}
 <script src="textcolour.js"></script>
 <script src="ritual-library.js"></script>
 <script src="dayplan.js"></script>
+<script src="ritual-form.js"></script>
 <script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
