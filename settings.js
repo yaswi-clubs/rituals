@@ -136,6 +136,7 @@ function ritualsScreen() {
     if (ui.edit === "new:" + sec) h += `<li class="hitem">${editForm()}</li>`;
     h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
   }
+  h += dayPlansSettings();
   h += ritualLibrary();
   h += `<h3 class="set-h">Start over</h3>`;
   h += ui.resetAsk ? `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and pages stay. A version is kept first.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`

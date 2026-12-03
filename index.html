@@ -226,6 +226,33 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .tcd-ink{background:var(--ink)} .tcd-rose{background:var(--tc-rose)} .tcd-marigold{background:var(--tc-marigold)} .tcd-sage{background:var(--tc-sage)}
 .tcd-sky{background:var(--tc-sky)} .tcd-lilac{background:var(--tc-lilac)} .tcd-cocoa{background:var(--tc-cocoa)}
 @media print{.tcbar{display:none}}
+/* change this day */
+.daytools{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:10px 0 2px}
+.daytools .de-open{min-height:40px}
+.dayedit{margin-top:10px}
+.de-head{padding:12px 14px; border:1px solid var(--divider); border-radius:14px; background:color-mix(in srgb, var(--hi) 35%, transparent)}
+.de-head p{margin:0 0 8px}
+.de-start{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.de-sec{margin-top:14px}
+.de-sechead{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 10px}
+.de-shift{display:flex; align-items:center; gap:4px}
+.de-nudge{min-width:42px; min-height:36px; border:1px solid var(--rule); background:transparent; color:var(--ink); border-radius:10px; font:inherit; font-size:14px}
+.de-rows{list-style:none; padding:0; margin:6px 0 0}
+.de-row{display:grid; grid-template-columns:44px 6.6em 1fr 32px; align-items:center; column-gap:8px; row-gap:2px; padding:8px 0; border-bottom:1px solid var(--divider)}
+.de-row.is-off .de-cue,.de-row.is-off .de-time,.de-row.is-off .de-actline{opacity:.4}
+.de-time{font-size:15px; min-width:0}
+.de-cue{color:var(--pencil); min-width:0}
+.de-actline{grid-column:2 / 4; display:flex; align-items:baseline; gap:6px}
+.de-actline input{flex:1; min-width:0}
+.de-i{color:var(--ink)}
+.de-on{width:40px; height:24px; border-radius:999px; border:1.5px solid var(--ink-soft); background:transparent; position:relative; padding:0}
+.de-on span{position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%; background:var(--ink-soft); transition:transform .15s}
+.de-on[aria-checked="true"]{background:var(--ink); border-color:var(--ink)} .de-on[aria-checked="true"] span{transform:translateX(16px); background:var(--paper)}
+@media (prefers-reduced-motion: reduce){.de-on span{transition:none}}
+.de-add{margin:8px 0 0 50px}
+.de-foot{margin-top:16px; display:flex; flex-direction:column; gap:10px}
+.de-plan{display:flex; gap:8px; align-items:end} .de-plan input{flex:1}
+@media (max-width:480px){ .de-row{grid-template-columns:44px 6.4em 1fr 28px; column-gap:6px} .de-time{font-size:14px} }
 .sketch-box{min-height:220px; border:1px solid var(--divider); border-radius:10px; padding:10px 12px}
 .ps-jset{display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; column-gap:10px; align-items:center; min-height:52px; padding:6px 2px; color:var(--ink); text-decoration:none}
 .ps-jset-t{font-weight:700; font-size:16px} .ps-jset .small{grid-column:1} .ps-jset-go{grid-row:1 / span 2; grid-column:2; font-size:24px; color:var(--pencil)}
@@ -980,6 +1007,7 @@ body.drawing .leaf-settings{display:none}
 <script src="bin.js"></script>
 <script src="textcolour.js"></script>
 <script src="ritual-library.js"></script>
+<script src="dayplan.js"></script>
 <script src="settings.js"></script>
 <script src="book.js"></script>
 <script src="app.js"></script>
