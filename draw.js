@@ -188,6 +188,9 @@ function endStroke(e) {
     // a Pencil tap: press what's under it, or on blank paper leave a dot
     const tap = l.target && l.target.closest && l.target.closest(TAPPABLE);
     if (tap) { if (l.prevented) tap.click(); return; }
+    // a Pencil tap on a page's outer edge turns it, like a finger tap
+    const dir = typeof edgeTurnDir === "function" ? edgeTurnDir(l.cx, l.cy, l.target) : 0;
+    if (dir) { edgeTurn(dir); return; }
     l.el = null;
   } else if (l.auto && typeof swallowClickUntil !== "undefined") swallowClickUntil = Date.now() + 150;   // a stroke over a button isn't a press
   if (l.st.p.length >= 3) {

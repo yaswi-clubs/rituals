@@ -104,6 +104,40 @@ function visibleLocs(loc) {
   if (loc === 0) return [null, 0];
   const L = leftOf(loc); return [L, L + 1 < BOOK.length ? L + 1 : -1];
 }
+/* ---------- tap the outer edge of a page to turn it ----------
+   The tap area is the page's own empty margin (at least 30px wide), plus the strip of desk beside it,
+   on the outer edge only: left goes back, right goes forward. Nothing is drawn and no space is taken.
+   Anything you can press keeps its own tap, and scrolling and swiping are untouched. */
+const EDGE_SKIP = "a,button,input,textarea,select,label,summary,[data-a],[data-flip],[contenteditable],.stk,.stk-layer .stk,.cover-face,.leaf-settings,.leaf-insert";
+function edgeTurnDir(x, y, target) {
+  if (ui.view !== "book" || flipping || (typeof drw !== "undefined" && drw.on)) return 0;
+  if (target && target.closest && target.closest(EDGE_SKIP)) return 0;
+  const book = bookEl(); if (!book || !book.contains(target) && !(target && target.closest && target.closest(".desk"))) return 0;
+  const leaves = [...book.querySelectorAll(":scope > .leaf[data-loc]")]; if (!leaves.length) return 0;
+  const first = leaves[0], last = leaves[leaves.length - 1];
+  if (first.classList.contains("kind-cover") && leaves.length === 1) return 0;   // the cover opens with its own tap
+  const band = (leaf, side) => Math.max(30, parseFloat(getComputedStyle(leaf)["padding" + side]) || 0);
+  const lr = first.getBoundingClientRect(), rr = last.getBoundingClientRect();
+  if (y < lr.top || y > Math.max(lr.bottom, rr.bottom)) return 0;
+  if (x < lr.left + band(first, "Left") && !first.classList.contains("kind-cover")) return ui.loc > 0 ? -1 : 0;
+  if (x > rr.right - band(last, "Right")) return nextLoc(ui.loc) !== ui.loc ? 1 : 0;
+  return 0;
+}
+function edgeTurn(dir) { flipTo(dir < 0 ? prevLoc(ui.loc) : nextLoc(ui.loc)); }
+document.addEventListener("click", e => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (String(window.getSelection ? getSelection() : "").length) return;   // selecting text, not turning
+  const dir = edgeTurnDir(e.clientX, e.clientY, e.target); if (!dir) return;
+  e.preventDefault(); edgeTurn(dir);
+});
+// with a mouse, show which way the edge turns
+document.addEventListener("mousemove", e => {
+  const book = bookEl(); if (!book) return;
+  const dir = e.buttons ? 0 : edgeTurnDir(e.clientX, e.clientY, e.target);
+  const c = dir < 0 ? "w-resize" : dir > 0 ? "e-resize" : "";
+  if (book.style.cursor !== c) book.style.cursor = c;
+}, { passive: true });
+
 function nextLoc(loc) { if (!isSpread()) return Math.min(BOOK.length - 1, loc + 1); return loc === 0 ? 1 : Math.min(BOOK.length - 1, leftOf(loc) + 2); }
 function prevLoc(loc) { if (!isSpread()) return Math.max(0, loc - 1); const L = leftOf(loc); return L <= 1 ? 0 : L - 2; }
 
