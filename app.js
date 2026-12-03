@@ -97,7 +97,12 @@ const dayLog = k => (S.log[k] = S.log[k] || {done:{}, low:false, close:{good:[""
 const peekLog = k => S.log[k];
 
 /* ---------- habit helpers ---------- */
-const appliesOn = (h,k) => h.days.includes(isoDow(k));
+/* A ritual's life: h.since is the first day it's part of your routine, h.retired the first day it isn't.
+   Replacing or clearing your routine retires the old rituals from today, so past pages keep what you did. */
+const appliesOn = (h,k) => h.days.includes(isoDow(k)) && !(h.since && k < h.since) && !(h.retired && k >= h.retired);
+const liveHabits = () => S.habits.filter(h => !h.retired);
+// was this ritual part of your routine on any day before today? then its past pages must keep it
+const existedBefore = h => (h.since || S.startDate || todayKey()) < todayKey();
 const timeOn = (h,k) => (isWeekend(k) && h.weekendTime) ? h.weekendTime : h.time;
 /* A single day can differ from the usual rituals without touching them:
    S.log[day].ov[habitId] = {time?, cue?, action?, tiny?, skip?} changes or skips one ritual that day;
@@ -341,7 +346,7 @@ function renderWeek(){
     <span></span></header>`;
   h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
-    const hs = S.habits.filter(x=>x.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
+    const hs = S.habits.filter(x=>x.section===sec && days.some(d=>appliesOn(x,d)) ).sort((a,b)=>mins(a.time)-mins(b.time));
     if(!hs.length) continue;
     h += `<tr class="sect"><td colspan="8">${title}</td></tr>`;
     for(const x of hs){
@@ -541,7 +546,11 @@ document.addEventListener("click", e=>{
     case "editcancel": ui.edit=null; ui.draft=null; ui.errors=null; break;
     case "delask": readDraft(); ui.confirm=ui.edit; break;
     case "delcancel": ui.confirm=null; break;
-    case "deldo": { const label = ui.draft.label; S.habits = S.habits.filter(h=>h.id!==ui.edit); ui.edit=null; ui.confirm=null; save(); toast(`Deleted "${label}"`); break; }
+    case "deldo": { const label = ui.draft.label, id0 = ui.edit;
+      const h0 = S.habits.find(h=>h.id===id0);
+      if(h0 && existedBefore(h0)) S.habits = S.habits.map(h => h.id===id0 ? {...h, retired: todayKey()} : h);
+      else S.habits = S.habits.filter(h=>h.id!==id0);
+      ui.edit=null; ui.confirm=null; save(); toast(`Deleted "${label}" from today on. Past days stay as they were.`); break; }
     case "theme": S.settings.theme=v; save(); break;
     case "copy": copyText(backupJSON()); S.settings.lastBackup=new Date().toISOString(); save(); return;
     case "download": { const blob=new Blob([backupJSON()],{type:"application/json"}); const u=URL.createObjectURL(blob); const l=document.createElement("a"); l.href=u; l.download="rituals-backup-"+todayKey()+".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); toast("Backup downloaded"); S.settings.lastBackup=new Date().toISOString(); save(); renderKeepScroll(); return; }

@@ -21,7 +21,9 @@ const PRESETS = [
 
 function renderSettings() {
   const sec = ui.setSec;
-  const back = sec ? `<a class="linkbtn set-back" href="#edit">&lsaquo; Settings</a>` : `<a class="linkbtn set-back" href="#index">&lsaquo; Journal</a>`;
+  if (sec !== "rituals") { ui.rlib = null; ui.rlClearAsk = false; }   // coming back lands on your rituals, not mid-browse
+  // inside ready-made routines, the only way back is to your rituals
+  const back = sec === "rituals" && ui.rlib && ui.rlib.view ? "" : sec ? `<a class="linkbtn set-back" href="#edit">&lsaquo; Settings</a>` : `<a class="linkbtn set-back" href="#index">&lsaquo; Journal</a>`;
   const screen = { appearance: appearanceScreen, cover: coverScreen, rituals: ritualsScreen, data: dataScreen }[sec] || settingsHome;
   app.innerHTML = `<div class="settings">${back}${screen()}</div>`;
 }
@@ -39,11 +41,11 @@ function backupLine() {
 }
 function settingsHome() {
   const L = look(), C = cover(), snaps = getSnaps();
-  const morning = S.habits.filter(h => h.section === "morning").length, evening = S.habits.length - morning;
+  const morning = liveHabits().filter(h => h.section === "morning").length, evening = liveHabits().length - morning;
   const summary = {
     appearance: `${optName("palette", L.palette)}, ${optName("paper", L.paper).toLowerCase()}, ${optName("pattern", L.pattern).toLowerCase()}`,
     cover: `"${C.title || "Rituals"}", ${C.colour} ${C.texture}`,
-    rituals: `${S.habits.length} rituals: ${morning} morning, ${evening} evening`,
+    rituals: `${morning + evening} rituals: ${morning} morning, ${evening} evening`,
     data: `${snaps.length} ${snaps.length === 1 ? "version" : "versions"} kept. ${backupLine()}`,
   };
   let h = `<h1>Settings</h1>`;
@@ -123,10 +125,19 @@ function coverScreen() {
 
 /* ---------- rituals ---------- */
 function ritualsScreen() {
-  let h = `<h1>Rituals</h1><p class="muted">Tap a ritual to change its words, time, tiny version or days. Times sort themselves.</p>`;
+  if (ui.rlib && ui.rlib.view) return ritualLibraryView();     // ready-made routines and ideas open as their own view
+  const live = liveHabits();
+  let h = `<h1>Rituals</h1><p class="muted">${live.length ? "Tap a ritual to change its words, time, tiny version or days. Times sort themselves." : "No rituals yet. Start from a ready-made routine, or add your own below."}</p>
+    <div class="rs-actions">
+      <button class="btn" data-rl="view" data-v="person">Start from a ready-made routine</button>
+      <button class="btn quiet" data-rl="view" data-v="goal">Ideas to add</button>
+      ${live.length && !ui.rlClearAsk ? `<button class="linkbtn rs-clear" data-rl="clear-ask">Clear all</button>` : ""}
+    </div>
+    ${ui.rlClearAsk ? `<div class="confirm"><p>Remove all ${live.length} rituals from today? Past days stay as they were, and a version is kept first.</p>
+      <div class="btns"><button class="btn danger" data-rl="clear">Clear all</button><button class="btn quiet" data-rl="clear-cancel">Keep them</button></div></div>` : ""}`;
   for (const [sec, title] of [["morning", "Morning"], ["evening", "Evening"]]) {
     h += `<div><h2 class="tape ${sec} ${sec === "evening" ? "alt" : ""}">${title}</h2></div><ul class="hlist">`;
-    const hs = S.habits.filter(x => x.section === sec).sort((a, b) => mins(a.time) - mins(b.time));
+    const hs = live.filter(x => x.section === sec).sort((a, b) => mins(a.time) - mins(b.time));
     for (const x of hs) {
       const open = ui.edit === x.id;
       h += `<li class="hitem"><button class="hsum" data-a="editopen" data-id="${x.id}" aria-expanded="${open}">
@@ -136,17 +147,13 @@ function ritualsScreen() {
     if (ui.edit === "new:" + sec) h += `<li class="hitem">${editForm()}</li>`;
     h += `</ul><p><button class="linkbtn" data-a="addhabit" data-v="${sec}">+ add a ${sec} ritual</button></p>`;
   }
-  h += dayPlansSettings();
-  h += ritualLibrary();
-  h += `<h3 class="set-h">Start over</h3>`;
-  h += ui.resetAsk ? `<div class="confirm"><p>Put the rituals back to the defaults? Your ticks, tasks and pages stay. A version is kept first.</p><div class="btns"><button class="btn" data-a="resetdo">Reset rituals</button><button class="btn quiet" data-a="resetcancel">Keep mine</button></div></div>`
-    : `<p><button class="btn quiet" data-a="resetask">Reset rituals to the defaults</button></p>`;
+  if ((S.dayPlans || []).length) h += dayPlansSettings();
   return h;
 }
 
 /* ---------- versions and backup ---------- */
 const fmtAt = at => new Date(at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const REASON = { daily: "Daily copy", "before erase": "Before erasing", "before reset": "Before resetting rituals", "before restore": "Before restoring", "before delete": "Before deleting a page" };
+const REASON = { "before replace": "Before changing routine", "before clear": "Before clearing rituals", daily: "Daily copy", "before erase": "Before erasing", "before reset": "Before resetting rituals", "before restore": "Before restoring", "before delete": "Before deleting a page" };
 function versionRow(x, hidden) {
   const ask = ui.verAsk && ui.verAsk.at === x.at ? ui.verAsk.what : null;
   const label = `<span class="ver-txt"><span>${esc(fmtAt(x.at))}</span><span class="small muted">${esc(REASON[x.reason] || x.reason)}, ${esc(summarise(x.data))}</span></span>`;
