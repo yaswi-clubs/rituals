@@ -61,6 +61,16 @@ const RGOALS = [["sleep", "Sleep"], ["energy", "Energy"], ["calm", "Calm"], ["fo
 
 const normAct = s => (s || "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
 const alreadyYours = r => S.habits.some(h => normAct(h.action) === normAct(r.action));
+// your version of a ritual from the collection: the original with any changes you've made before adding it
+const rlibVal = r => ({ ...r, ...((ui.rlib && ui.rlib.edits && ui.rlib.edits[r.id]) || {}) });
+const rlibEdited = r => !!(ui.rlib && ui.rlib.edits && ui.rlib.edits[r.id] && Object.keys(ui.rlib.edits[r.id]).length);
+function rlibEdit(id, field, value) {
+  const v = ui.rlib; v.edits = v.edits || {}; const e = v.edits[id] = v.edits[id] || {};
+  const orig = RLIB_BY_ID[id][field];
+  if (JSON.stringify(value) === JSON.stringify(orig)) delete e[field]; else e[field] = value;
+  if (!Object.keys(e).length) delete v.edits[id];
+  if (v.sel && !alreadyYours(rlibVal(RLIB_BY_ID[id]))) v.sel.add(id);   // customising one means you want it
+}
 function rlibItems() {
   const v = ui.rlib; if (!v || !v.id) return [];
   const ids = v.by === "goal" ? RLIB.filter(r => r.goals.includes(v.id)).map(r => r.id) : (RPERSONAS.find(p => p.id === v.id) || { items: [] }).items;
@@ -69,6 +79,19 @@ function rlibItems() {
 function rlibPick(by, id) {
   ui.rlib = { by, id, sel: new Set() };
   for (const r of rlibItems()) if (!alreadyYours(r)) ui.rlib.sel.add(r.id);
+  ui.rlib.edits = {}; ui.rlib.open = null;
+}
+function rlibForm(r) {
+  const v = rlibVal(r), id = r.id;
+  return `<div class="rl-form">
+    <div class="field"><span>When</span><div class="seg" role="group" aria-label="Morning or evening">${[["morning", "Morning"], ["evening", "Evening"]].map(([k, l]) => `<button data-rl="sec" data-v="${id}:${k}" aria-pressed="${v.section === k}">${l}</button>`).join("")}</div></div>
+    <label class="field"><span>Time</span><input class="line" type="time" data-rl-f="time" data-v="${id}" value="${esc(v.time)}"></label>
+    <label class="field"><span>Cue: after or at…</span><input class="line" data-rl-f="cue" data-v="${id}" value="${esc(v.cue)}" maxlength="80"></label>
+    <label class="field"><span>I…</span><input class="line" data-rl-f="action" data-v="${id}" value="${esc(v.action)}" maxlength="140"></label>
+    <label class="field"><span>Tiny version: I…</span><input class="line" data-rl-f="tiny" data-v="${id}" value="${esc(v.tiny)}" maxlength="140"></label>
+    <div class="field"><span>Days</span><div class="days" role="group" aria-label="Days">${ALL.map(n => `<button type="button" data-rl="day" data-v="${id}:${n}" aria-pressed="${v.days.includes(n)}" aria-label="${DAYSHORT[n]}">${DAYLETTER[n]}</button>`).join("")}</div></div>
+    <div class="btns"><button class="btn quiet" data-rl="edit" data-v="${id}">Done</button><button class="linkbtn" data-rl="reset" data-v="${id}" ${rlibEdited(r) ? "" : "hidden"}>undo my changes</button></div>
+  </div>`;
 }
 function ritualLibrary() {
   const v = ui.rlib || { by: "person" };
@@ -81,11 +104,13 @@ function ritualLibrary() {
       <span class="rl-ico">${(STICKER_BY_ID[p.icon] || STICKER_BY_ID.sparkles).svg}</span><span class="rl-name">${esc(p.name)}</span><span class="rl-line">${esc(p.line)}</span></button>`).join("")}</div>`;
   const items = rlibItems();
   if (items.length) {
-    h += `<ul class="rl-list">${items.map(r => {
-      const mine = alreadyYours(r), on = !mine && v.sel && v.sel.has(r.id);
+    h += `<ul class="rl-list">${items.map(r0 => {
+      const r = rlibVal(r0), mine = alreadyYours(r), on = !mine && v.sel && v.sel.has(r.id), open = v.open === r.id, edited = rlibEdited(r0);
       return `<li class="rl-item ${mine ? "is-mine" : ""}"><button class="bullet tick-${tickShape()}" data-rl="toggle" data-v="${r.id}" aria-pressed="${on}" ${mine ? "disabled" : ""} aria-label="${esc(r.label)}: ${mine ? "already in your rituals" : on ? "will be added" : "not added"}">${tickSVG("rl" + r.id)}</button>
         <span class="rl-t">${esc(fmtTime(r.time))}<small>${r.section === "morning" ? "morning" : "evening"}</small></span>
-        <span class="rl-what"><span class="cue">${esc(r.cue)},</span> I ${esc(r.action)}.<small>Tiny version: I ${esc(r.tiny)}. ${esc(cap(daysText(r.days)))}.${mine ? ` <span class="daytag">already yours</span>` : ""}</small></span></li>`;
+        ${open ? `<span class="rl-what"><b>Your version</b><small>Change anything below. It's added as you leave it.</small></span>` : `<span class="rl-what"><span class="cue">${esc(r.cue)},</span> I ${esc(r.action)}.<small>Tiny version: I ${esc(r.tiny)}. ${esc(cap(daysText(r.days)))}.${mine ? ` <span class="daytag">already yours</span>` : ""}${edited ? ` <span class="daytag">your version</span>` : ""}</small>
+          ${mine ? "" : `<button class="linkbtn rl-cust" data-rl="edit" data-v="${r.id}" aria-expanded="false">customise</button>`}</span>`}
+        ${open ? rlibForm(r0) : ""}</li>`;
     }).join("")}</ul>`;
     const n = v.sel ? v.sel.size : 0;
     h += `<div class="btns"><button class="btn" data-rl="add" ${n ? "" : "disabled"}>${n ? `Add ${n} ${n === 1 ? "ritual" : "rituals"}` : "Pick rituals to add"}</button></div>`;
@@ -101,10 +126,17 @@ document.addEventListener("click", e => {
     case "person": if (ui.rlib && ui.rlib.id === v) ui.rlib = { by: "person" }; else rlibPick("person", v); break;
     case "goal": if (ui.rlib && ui.rlib.id === v) ui.rlib = { by: "goal" }; else rlibPick("goal", v); break;
     case "toggle": { const s = ui.rlib.sel; s.has(v) ? s.delete(v) : s.add(v); break; }
+    case "edit": ui.rlib.open = ui.rlib.open === v ? null : v; break;
+    case "reset": if (ui.rlib.edits) delete ui.rlib.edits[v]; break;
+    case "sec": { const [id, sec] = v.split(":"); rlibEdit(id, "section", sec); break; }
+    case "day": { const [id, n] = v.split(":"), cur = rlibVal(RLIB_BY_ID[id]).days, d = +n;
+      const next = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d].sort();
+      if (!next.length) { toast("Keep at least one day"); break; }
+      rlibEdit(id, "days", next); break; }
     case "add": {
       const added = [];
-      for (const r of rlibItems()) if (ui.rlib.sel.has(r.id) && !alreadyYours(r)) {
-        const h = { id: uid(), section: r.section, label: r.label, cue: r.cue, action: r.action, tiny: r.tiny, time: r.time, weekendTime: "", days: [...r.days] };
+      for (const r0 of rlibItems()) { const r = rlibVal(r0); if (!ui.rlib.sel.has(r.id) || alreadyYours(r) || !r.action.trim() || !r.days.length) continue;
+        const h = { id: uid(), section: r.section, label: r.label, cue: r.cue.trim() || "At " + fmtTime(r.time), action: r.action.trim(), tiny: r.tiny.trim(), time: r.time || "07:00", weekendTime: "", days: [...r.days].sort() };
         S.habits.push(h); added.push(h.id);
       }
       save(); ui.rlib = { by: ui.rlib.by };
@@ -117,4 +149,12 @@ document.addEventListener("click", e => {
   if ((b.dataset.rl === "person" || b.dataset.rl === "goal") && ui.rlib && ui.rlib.id) {
     const l = document.querySelector(".rl-list"); if (l) l.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
+}, true);
+// typing in a ritual's details: keep your version as you go (no redraw, so the cursor stays put)
+document.addEventListener("input", e => {
+  const el = e.target.closest && e.target.closest("[data-rl-f]"); if (!el || !ui.rlib) return;
+  rlibEdit(el.dataset.v, el.dataset.rlF, el.value);
+  const add = document.querySelector('[data-rl="add"]'); if (add && ui.rlib.sel) { const n = ui.rlib.sel.size; add.disabled = !n; add.textContent = n ? `Add ${n} ${n === 1 ? "ritual" : "rituals"}` : "Pick rituals to add"; }
+  const tick = document.querySelector(`[data-rl="toggle"][data-v="${el.dataset.v}"]`); if (tick) tick.setAttribute("aria-pressed", "true");
+  const undo = document.querySelector(`[data-rl="reset"][data-v="${el.dataset.v}"]`); if (undo) undo.hidden = !rlibEdited(RLIB_BY_ID[el.dataset.v]);
 }, true);
