@@ -14,7 +14,7 @@ const pen = () => (S.settings && TC_IDS.includes(S.settings.pen) ? S.settings.pe
 
 function tcWritable(el) {
   if (!el || !(el instanceof HTMLElement)) return false;
-  if (el.closest("form.form, .dayform, #pagesheet")) return false;   // settings-style forms aren't writing
+  if (el.closest("form.form, .dayform, .dayedit, #pagesheet")) return false;   // settings-style forms aren't writing
   if (el.tagName === "TEXTAREA") return !el.readOnly;
   if (el.tagName !== "INPUT" || el.readOnly || el.disabled) return false;
   return /^(text|search)$/.test(el.type) && el.inputMode !== "decimal" && el.inputMode !== "numeric";

@@ -225,8 +225,12 @@ function renderToday(){
   }
   const markRows = missed.length<=3;
 
-  h += section("morning","Morning", k, L, markRows?missed:[], future);
-  h += section("evening","Evening", k, L, markRows?missed:[], future);
+  if(ui.dayDraft && ui.dayDraft.k===k) h += dayEditor(k);
+  else {
+    h += dayToolsBar(k);
+    h += section("morning","Morning", k, L, markRows?missed:[], future);
+    h += section("evening","Evening", k, L, markRows?missed:[], future);
+  }
   h += tasksBlock(k, isToday);
   h += closeBlock(k, L, future);
   app.innerHTML = h;
