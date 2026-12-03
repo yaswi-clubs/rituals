@@ -421,36 +421,6 @@ function daysText(d){
   if(s==="6,7") return "weekends";
   return [...d].sort((a,b)=>a-b).map(n=>DAYSHORT[n]).join(" ");
 }
-function editForm(){
-  const d = ui.draft, isNew = String(ui.edit).startsWith("new:");
-  let gap = "";
-  if(d.weekendTime && d.time && (d.days.includes(6)||d.days.includes(7))){
-    const g = mins(d.weekendTime)-mins(d.time);
-    if(Math.abs(g)>60) gap = `<p class="warn">That's ${Math.floor(Math.abs(g)/60)}h ${pad(Math.abs(g)%60)}m ${g>0?"later":"earlier"} than weekdays. More than an hour of drift is social-jetlag territory (see Why).</p>`;
-  }
-  return `<form class="form" data-a="editsave">
-    <label class="field"><span>Short name (for the week grid)</span><input class="line" name="label" value="${esc(d.label)}" maxlength="24" required></label>
-    <label class="field"><span>Cue: after or at…</span><input class="line" name="cue" value="${esc(d.cue)}" maxlength="80" placeholder="After I put the kettle on"></label>
-    <label class="field"><span>Action: I…</span><input class="line" name="action" value="${esc(d.action)}" maxlength="140" placeholder="do 15 minutes of yoga"></label>
-    <label class="field"><span>Tiny version: I…</span><input class="line" name="tiny" value="${esc(d.tiny)}" maxlength="140" placeholder="do one sun salutation"></label>
-    <div class="two">
-      <label class="field"><span>Time</span><input class="line" type="time" name="time" value="${esc(d.time)}" required></label>
-      <label class="field"><span>Weekend time</span><input class="line" type="time" name="weekendTime" value="${esc(d.weekendTime)}"></label>
-    </div>
-    <p class="small faint" style="margin:4px 0 0">Leave weekend time empty to use the same time.</p>
-    ${gap}
-    <div class="field"><span>Part of the day</span><div class="seg" role="group">
-      <button type="button" data-a="dsec" data-v="morning" aria-pressed="${d.section==="morning"}">Morning</button>
-      <button type="button" data-a="dsec" data-v="evening" aria-pressed="${d.section==="evening"}">Evening</button></div></div>
-    <div class="field"><span>Days</span><div class="days" role="group" aria-label="Days">
-      ${ALL.map(n=>`<button type="button" data-a="dday" data-v="${n}" aria-pressed="${d.days.includes(n)}" aria-label="${DAYSHORT[n]}">${DAYLETTER[n]}</button>`).join("")}</div></div>
-    ${ui.errors?`<p class="err">${esc(ui.errors)}</p>`:""}
-    <div class="btns"><button class="btn" type="submit">Save</button><button class="btn quiet" type="button" data-a="editcancel">Cancel</button>
-      ${isNew?"":`<button class="btn quiet danger" type="button" data-a="delask">Delete</button>`}</div>
-    ${ui.confirm===ui.edit?`<div class="confirm"><p>Delete "${esc(d.label)}"? Past ticks stay in your log but won't show in the grid.</p>
-      <div class="btns"><button class="btn danger" type="button" data-a="deldo">Delete it</button><button class="btn quiet" type="button" data-a="delcancel">Keep it</button></div></div>`:""}
-  </form>`;
-}
 function readDraft(){
   const f = app.querySelector("form.form"); if(!f) return;
   for(const n of ["label","cue","action","tiny","time","weekendTime"]) if(f.elements[n]) ui.draft[n] = f.elements[n].value.trim();
@@ -620,16 +590,23 @@ document.addEventListener("submit", e=>{
     return;
   }
   if(f.dataset.a==="editsave"){
-    readDraft(); const d=ui.draft;
-    if(!d.action){ ui.errors="Add the action, the 'I…' part."; render(); return; }
+    readDraft(); const d=ui.draft, next = !!(e.submitter && e.submitter.dataset.next);
+    if(!d.action){ ui.errors="Write what you'll do, after “I will”."; render(); return; }
     if(!d.time){ ui.errors="Add a time."; render(); return; }
     if(!d.days.length){ ui.errors="Pick at least one day."; render(); return; }
-    if(!d.label) d.label = d.action.split(" ").slice(0,3).join(" ");
+    if(!d.labelSet || !d.label) d.label = autoLabel(d.action) || d.action.split(" ").slice(0,3).join(" ");
     if(!d.cue) d.cue = "At "+fmtTime(d.time);
+    if(!d.tiny) d.tiny = tinyFor(d.action);
     const clean = {id:d.id, section:d.section, label:d.label, cue:d.cue, action:d.action, tiny:d.tiny, time:d.time, weekendTime:d.weekendTime, days:[...d.days].sort((a,b)=>a-b)};
     const i = S.habits.findIndex(h=>h.id===d.id);
-    if(i>=0) S.habits[i]=clean; else S.habits.push(clean);
-    save(); ui.edit=null; ui.draft=null; ui.errors=null; render(); toast("Saved");
+    if(i>=0) S.habits[i]={...S.habits[i], ...clean}; else S.habits.push({...clean, since: todayKey()});   // keep its start date; a new one starts today
+    save(); ui.errors=null;
+    if(next){
+      const later = t => { if(!t) return ""; const m=Math.min(mins(t)+15, 23*60+45); return pad(Math.floor(m/60))+":"+pad(m%60); };
+      ui.edit="new:"+clean.section; ui.draft={id:uid(), section:clean.section, label:"", cue:"After "+clean.label.charAt(0).toLowerCase()+clean.label.slice(1), action:"", tiny:"", time:later(clean.time), weekendTime:later(clean.weekendTime), days:[...clean.days]};
+      render(); rfFocus("action"); toast(`Saved “${clean.label}”. The next one follows it.`); return;
+    }
+    ui.edit=null; ui.draft=null; render(); toast("Saved");
   }
 });
 
