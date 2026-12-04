@@ -36,7 +36,8 @@ function autoLabel(a) {
   let s = a.toLowerCase().split(/[,;.]|\s+and\s+|\s+then\s+/)[0].trim();
   s = s.replace(/^(do|have|take|go for|spend)\s+/, "");
   s = s.replace(/\s+for\s+.*$/, "");
-  s = s.replace(new RegExp(`^(${RF_N}|a|an)(\\s+to\\s+(${RF_N}))?\\s+(minutes?|mins?|hours?)\\s+(of\\s+)?`), "");
+  s = s.replace(/^(a|an|the|my|some)\s+(?=\d|one|two|three|four|five|ten|fifteen|twenty|thirty)/, "");
+  s = s.replace(new RegExp(`^(${RF_N}|a|an)(\\s+to\\s+(${RF_N}))?\\s+(minutes?|mins?|hours?)(\\s+of)?\\s+`), "");
   s = s.replace(/^(a|an|the|my|some)\s+/, "");
   const w = s.split(/\s+/).filter(Boolean).slice(0, 3);
   while (w.length > 1 && /^(a|an|the|of|my|for|to|and|with|in|on|at|full|few|some)$/.test(w[w.length - 1])) w.pop();

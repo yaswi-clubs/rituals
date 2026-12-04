@@ -1017,6 +1017,23 @@ body.drawing .leaf-settings{display:none}
 .metaline .mf span{flex:none; font-size:13.5px; color:var(--pencil); font-style:italic}
 .metaline .mf input.line{flex:1; min-width:0; min-height:36px; padding:6px 1px 3px; font-size:16px; border-bottom:1px dashed var(--divider)}
 .metaline .mf input.line:focus{border-bottom-style:solid}
+
+/* day page: short entries, the sentence where it helps, folded parts of the day */
+.row.short .intent{padding:11px 0 9px}
+.row.short .intent .what{font-size:17px}
+.row .say{display:block; margin-top:3px; font-size:14.5px; line-height:1.38; color:var(--ink-soft)}
+.row .say .cue{color:inherit}
+.row.next .time{color:var(--ink); font-weight:600}
+.row.done .intent .what{color:var(--ink-soft)}
+.daybar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin:10px 0 2px}
+.daybar .daytools{margin:0}
+.daybar .de-open{min-height:40px; padding:0 12px; font-size:15px}
+.switchrow.compact{width:auto; margin:0; min-height:44px; gap:9px}
+.switchrow.compact .lbl{font-size:15.5px}
+.lowsay{margin:2px 0 4px; font-size:14px; color:var(--ink-soft)}
+.foldline{display:flex; align-items:baseline; gap:10px; width:100%; min-height:44px; margin:0 0 6px; padding:8px 0 8px 92px; border:0; background:none; text-align:left; font-size:15.5px; color:var(--ink-soft)}
+.foldline .foldmore{font-size:14px; color:var(--pencil); text-decoration:underline dotted; text-underline-offset:3px}
+@media (max-width:420px){ .foldline{padding-left:48px} }
 </style>
 </head>
 <body>
