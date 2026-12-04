@@ -100,9 +100,7 @@ const TEMPLATES = [
     { k: "t", type: "table", cols: [{ k: "goal", label: "Goal", type: "text" }, { k: "by", label: "By when", type: "text" }, { k: "done", label: "Done", type: "check" }] },
     { k: "why", type: "area", label: "Why these matter", rows: 3 }]),
   T("packing", "Travel", "Packing list", "Where you're off to, and what to pack.", "c-suitcase", "", [
-    { k: "where", type: "text", label: "Where to", ph: "the place, or places" },
-    { k: "when", type: "text", label: "When", ph: "dates" },
-    { k: "weather", type: "text", label: "Weather", ph: "what to expect" },
+    { k: "trip", type: "meta", fields: [{ k: "where", label: "to", ph: "where", wide: true }, { k: "when", label: "when", ph: "dates" }, { k: "weather", label: "weather", ph: "sun? rain?" }] },
     { k: "clothes", type: "checklist", tape: "marigold", label: "Clothes", seed: ["Tops", "Trousers", "Jumper", "Pyjamas", "Shoes"] },
     { k: "wash", type: "checklist", tape: "lilac", label: "Wash bag", seed: ["Toothbrush", "Toothpaste", "Skincare"] },
     { k: "tech", type: "checklist", tape: "sage", label: "Tech and documents", seed: ["Chargers", "Passport", "Tickets", "Cards"] }]),
@@ -482,6 +480,8 @@ const SIGS = ["open", "done", "moved", "dropped"];
 const fid = (p, b, ...rest) => `data-p="${p.id}" data-b="${b.k}"` + rest.map((v, i) => ` data-${["i", "f"][i]}="${esc(v)}"`).join("");
 const BLOCKS = {
   sketch: (p, b) => `<div class="sketch-box"><p class="small faint">${esc(b.ph || "")}</p></div>`,
+  // a compact line of small labelled blanks, like the top of a hand-ruled list (same storage as text fields)
+  meta: (p, b) => `<div class="metaline">${b.fields.map(f => `<label class="mf${f.wide ? " wide" : ""}"><span>${esc(f.label)}</span><input class="line" data-p="${p.id}" data-b="${f.k}" data-jt="text" value="${esc(D(p, f.k, ""))}" placeholder="${esc(f.ph || "")}" maxlength="60"></label>`).join("")}</div>`,
   text: (p, b) => `<input class="line" ${fid(p, b)} data-jt="text" value="${esc(D(p, b.k, ""))}" placeholder="${esc(b.ph || "")}" maxlength="200">`,
   area: (p, b) => `<textarea class="line area" ${fid(p, b)} data-jt="text" rows="${b.rows || 3}" placeholder="${esc(b.ph || "")}">${esc(D(p, b.k, ""))}</textarea>`,
 

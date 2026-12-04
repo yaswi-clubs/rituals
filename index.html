@@ -1007,6 +1007,16 @@ body.drawing .leaf-settings{display:none}
 .rf-line{margin:10px 0 0}
 .rf-meta{margin:14px 0 0; font-size:14px; color:var(--ink-soft)}
 .rf-more{margin-top:2px}
+
+/* compact details line (packing list trip info) */
+.metaline{display:flex; flex-wrap:wrap; gap:2px 16px; margin:-4px 0 2px}
+.blk-meta{container-type:inline-size}
+.metaline .mf{display:flex; align-items:baseline; gap:7px; min-width:0; flex:1 1 108px}
+.metaline .mf.wide{flex:1.4 1 150px}
+@container (max-width: 499px){ .metaline .mf.wide{flex-basis:100%} }
+.metaline .mf span{flex:none; font-size:13.5px; color:var(--pencil); font-style:italic}
+.metaline .mf input.line{flex:1; min-width:0; min-height:36px; padding:6px 1px 3px; font-size:16px; border-bottom:1px dashed var(--divider)}
+.metaline .mf input.line:focus{border-bottom-style:solid}
 </style>
 </head>
 <body>
