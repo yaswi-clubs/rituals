@@ -68,7 +68,7 @@ const RPERSONAS = [
   ["student", "Student", "School days that run smoothly, at any age.", "c-books", null, [
     ["primary", "Primary", "For a child to tick, with a grown-up nearby.", ["p_dress", "p_bag", "p_read", "p_tidy", "p_screens", "p_clothes", "p_story"]],
     ["secondary", "Secondary", "Homework done, bag packed, phone out of the bedroom.", ["s_up", "s_breakfast", "s_homework", "s_test", "s_bag", "s_phone", "s_read"]],
-    ["older", "Sixth form or uni", "Study blocks that happen, and a bag that's packed.", ["water", "studyplan", "deskstart", "review", "packbag", "screens", "read"]]]],
+    ["older", "Sixth form+", "Sixth form, college or uni: study blocks that happen, and a bag that's packed.", ["water", "studyplan", "deskstart", "review", "packbag", "screens", "read"]]]],
   ["early", "Early bird", "Use the quiet before everyone else is up.", "c-sun", ["quiethour", "water", "stretch", "walk", "lamps", "read"]],
   ["sleep", "Better sleep", "Light in the morning, a slow wind-down at night.", "c-moon", ["daylight", "phonelater", "lamps", "warmshower", "screens", "worry", "read"]],
   ["shift", "Late shifts", "Anchors that move with your shifts, not the clock.", "clock", ["shiftwake", "shiftmeal", "walk", "shiftwind", "worry"]],
