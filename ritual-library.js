@@ -70,7 +70,7 @@ function originalIds() {
     return id;
   });
 }
-const habitFrom = r => ({ id: uid(), section: r.section, label: r.label, cue: (r.cue || "").trim() || "At " + fmtTime(r.time), action: r.action.trim(), tiny: (r.tiny || "").trim(), time: r.time || "07:00", weekendTime: r.weekendTime || "", days: [...r.days].sort() });
+const habitFrom = r => ({ id: uid(), section: r.section, label: r.label, cue: (r.cue || "").trim() || "At " + fmtTime(r.time), action: r.action.trim(), tiny: (r.tiny || "").trim() || tinyFor(r.action), time: r.time || "07:00", weekendTime: r.weekendTime || "", days: [...r.days].sort() });
 // Use a new set of rituals from today. The old ones retire from today (a ritual added today just goes),
 // so past pages still show what you did. A version is kept first, and Undo puts everything back.
 function replaceRoutine(newOnes, msg) {
@@ -102,42 +102,63 @@ function rlibPick(by, id) {
   for (const r of rlibItems()) if (by === "person" || !alreadyYours(r)) ui.rlib.sel.add(r.id);
   ui.rlib.edits = {}; ui.rlib.open = null;
 }
+/* Change one ritual in a collection: the same tap-first editor as your own rituals */
 function rlibForm(r) {
-  const v = rlibVal(r), id = r.id;
-  return `<div class="rl-form">
-    <div class="field"><span>When</span><div class="seg" role="group" aria-label="Morning or evening">${[["morning", "Morning"], ["evening", "Evening"]].map(([k, l]) => `<button data-rl="sec" data-v="${id}:${k}" aria-pressed="${v.section === k}">${l}</button>`).join("")}</div></div>
-    <label class="field"><span>Time</span><input class="line" type="time" data-rl-f="time" data-v="${id}" value="${esc(v.time)}"></label>
-    <label class="field"><span>Cue: after or at…</span><input class="line" data-rl-f="cue" data-v="${id}" value="${esc(v.cue)}" maxlength="80"></label>
-    <label class="field"><span>I…</span><input class="line" data-rl-f="action" data-v="${id}" value="${esc(v.action)}" maxlength="140"></label>
-    <label class="field"><span>Tiny version: I…</span><input class="line" data-rl-f="tiny" data-v="${id}" value="${esc(v.tiny)}" maxlength="140"></label>
-    <div class="field"><span>Days</span><div class="days" role="group" aria-label="Days">${ALL.map(n => `<button type="button" data-rl="day" data-v="${id}:${n}" aria-pressed="${v.days.includes(n)}" aria-label="${DAYSHORT[n]}">${DAYLETTER[n]}</button>`).join("")}</div></div>
-    <div class="btns"><button class="btn quiet" data-rl="edit" data-v="${id}">Done</button><button class="linkbtn" data-rl="reset" data-v="${id}" ${rlibEdited(r) ? "" : "hidden"}>undo my changes</button></div>
+  const v = rlibVal(r), id = r.id, u = ui.rlib, preset = u.pick && u.pick[id] ? null : rfPreset(v.days);
+  const before = rlibItems().map(rlibVal).filter(x => x.id !== id && x.section === v.section && mins(x.time) <= mins(v.time)).sort((a, b) => mins(a.time) - mins(b.time)).pop();
+  const own = rfCueChips({ ...v, id: "lib:" + id }).filter(c => !/^After /.test(c) || (RF_ANCHORS[v.section] || []).includes(c));
+  const chips = [...new Set([before ? "After " + before.label.charAt(0).toLowerCase() + before.label.slice(1) : "", ...own])].filter(c => c && c.toLowerCase() !== (v.cue || "").toLowerCase()).slice(0, 6);
+  const sug = tinyFor(v.action), hasWk = v.days.includes(6) || v.days.includes(7);
+  return `<div class="rl-form rf" data-rl-form="${id}">
+    <p class="rf-prev" data-rl-prev="${id}">${rfPrevHTML(v)}</p>
+    <div class="field"><span>When</span>
+      <div class="rf-when"><input class="line rf-time" type="time" data-rl-f="time" data-v="${id}" value="${esc(v.time)}" aria-label="Time">
+        <input class="line" data-rl-f="cue" data-v="${id}" value="${esc(v.cue)}" maxlength="80" placeholder="After I…" aria-label="After or when"></div>
+      <div class="rf-chips" role="group" aria-label="Things you already do">${chips.map(c => `<button type="button" class="stk-chip rf-chip" data-rl="cue" data-v="${id}" data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div></div>
+    <label class="field"><span>I will</span><input class="line" data-rl-f="action" data-v="${id}" value="${esc(v.action)}" maxlength="140"></label>
+    <label class="field"><span>On a hard day, at least I</span><input class="line" data-rl-f="tiny" data-v="${id}" value="${esc(v.tiny)}" maxlength="140" placeholder="${esc(sug)}"></label>
+    <div class="field"><span>Days</span><div class="seg rf-days" role="group" aria-label="Days">
+      ${RF_DAYS.map(([k, l]) => `<button type="button" data-rl="days" data-v="${id}:${k}" aria-pressed="${preset === k}">${l}</button>`).join("")}
+      <button type="button" data-rl="days" data-v="${id}:pick" aria-pressed="${!preset}">Pick days</button></div>
+      ${preset ? "" : `<div class="days" role="group" aria-label="Pick days">${ALL.map(n => `<button type="button" data-rl="day" data-v="${id}:${n}" aria-pressed="${v.days.includes(n)}" aria-label="${DAYSHORT[n]}">${DAYLETTER[n]}</button>`).join("")}</div>`}</div>
+    <p class="rf-meta">Shows under ${v.section === "morning" ? "Morning" : "Evening"}, called “${esc(v.label)}” in the week grid. <button type="button" class="linkbtn" data-rl="more" data-v="${id}" aria-expanded="${!!(u.more && u.more[id])}">${u.more && u.more[id] ? "Done" : "Change"}</button></p>
+    ${u.more && u.more[id] ? `<div class="rf-more"><div class="field"><span>Part of the day</span><div class="seg" role="group">${[["morning", "Morning"], ["evening", "Evening"]].map(([k, l]) => `<button type="button" data-rl="sec" data-v="${id}:${k}" aria-pressed="${v.section === k}">${l}</button>`).join("")}</div></div>
+      <label class="field"><span>Name in the week grid</span><input class="line" data-rl-f="label" data-v="${id}" value="${esc(v.label)}" maxlength="24"></label></div>` : ""}
+    <div class="btns"><button class="btn quiet" type="button" data-rl="edit" data-v="${id}">Done</button><button class="linkbtn" type="button" data-rl="reset" data-v="${id}" ${rlibEdited(r) ? "" : "hidden"}>Undo my changes</button></div>
   </div>`;
 }
 function ritualLibraryView() {
   const v = ui.rlib, routine = v.by !== "goal";
   let h = `<p><button class="linkbtn set-back" data-rl="close">&lsaquo; Your rituals</button></p>
     <h1>${routine ? "Ready-made routines" : "Ideas to add"}</h1>
-    <p class="muted">${routine ? "Pick one to start from. Change anything in it, untick what you don't want, then use it instead of yours, or add it to yours." : "Pick what you want more of, choose the rituals you like, and add them to yours."}</p>
     <div class="field"><div class="seg" role="group" aria-label="Browse">${[["person", "Routines"], ["goal", "Ideas by goal"]].map(([k, l]) =>
       `<button data-rl="by" data-v="${k}" aria-pressed="${v.by === k}">${l}</button>`).join("")}</div></div>`;
-  if (!routine) h += `<div class="rl-goals">${RGOALS.map(([k, l]) => `<button class="stk-chip" data-rl="goal" data-v="${k}" aria-current="${v.id === k}">${l}</button>`).join("")}</div>`;
-  else h += `<div class="rl-people">${RPERSONAS.map(p => `<button class="rl-person" data-rl="person" data-v="${p.id}" aria-pressed="${v.id === p.id}">
-      <span class="rl-ico">${(STICKER_BY_ID[p.icon] || STICKER_BY_ID.sparkles).svg}</span><span class="rl-name">${esc(p.name)}</span><span class="rl-line">${esc(p.line)}</span></button>`).join("")}</div>`;
+  if (!routine) h += `<div class="rl-goals" role="group" aria-label="What you want more of">${RGOALS.map(([k, l]) => `<button class="stk-chip" data-rl="goal" data-v="${k}" aria-current="${v.id === k}">${l}</button>`).join("")}</div>`;
+  else {
+    const cur = RPERSONAS.find(p => p.id === v.id);
+    h += `<div class="rl-people" role="group" aria-label="Routines">${RPERSONAS.map(p => `<button class="rl-person" data-rl="person" data-v="${p.id}" aria-pressed="${v.id === p.id}">
+      <span class="rl-ico">${(STICKER_BY_ID[p.icon] || STICKER_BY_ID.sparkles).svg}</span><span class="rl-name">${esc(p.name)}</span></button>`).join("")}</div>
+      <p class="rl-about">${cur ? esc(cur.line) : "Pick one to see what's in it. Nothing changes until you choose."}</p>`;
+  }
   const items = rlibItems();
   if (items.length) {
-    h += `<ul class="rl-list">${items.map(r0 => {
-      const r = rlibVal(r0), mine = alreadyYours(r), block = mine && !routine, on = !block && v.sel && v.sel.has(r.id), open = v.open === r.id, edited = rlibEdited(r0);
-      return `<li class="rl-item ${block ? "is-mine" : ""}"><button class="bullet tick-${tickShape()}" data-rl="toggle" data-v="${r.id}" aria-pressed="${on}" ${block ? "disabled" : ""} aria-label="${esc(r.label)}: ${block ? "already in your rituals" : on ? "included" : "left out"}">${tickSVG("rl" + r.id)}</button>
-        <span class="rl-t">${esc(fmtTime(r.time))}<small>${r.section === "morning" ? "morning" : "evening"}</small></span>
-        ${open ? `<span class="rl-what"><b>Your version</b><small>Change anything below. It's used as you leave it.</small></span>` : `<span class="rl-what"><span class="cue">${esc(r.cue)},</span> I ${esc(r.action)}.<small>Tiny version: I ${esc(r.tiny)}. ${esc(cap(daysText(r.days)))}.${mine ? ` <span class="daytag">${routine ? "you have this" : "already yours"}</span>` : ""}${edited ? ` <span class="daytag">your version</span>` : ""}</small>
-          ${block ? "" : `<button class="linkbtn rl-cust" data-rl="edit" data-v="${r.id}" aria-expanded="false">customise</button>`}</span>`}
-        ${open ? rlibForm(r0) : ""}</li>`;
-    }).join("")}</ul>`;
+    h += `<p class="rl-hint">Untick what you don't want. Tap one to change it.</p>`;
+    for (const sec of ["morning", "evening"]) {
+      const these = items.filter(r0 => rlibVal(r0).section === sec); if (!these.length) continue;
+      h += `<h2 class="tape ${sec} ${sec === "evening" ? "alt" : ""} rl-tape">${sec === "morning" ? "Morning" : "Evening"}</h2><ul class="rl-list">${these.map(r0 => {
+        const r = rlibVal(r0), mine = alreadyYours(r), block = mine && !routine, on = !block && v.sel && v.sel.has(r.id), open = v.open === r.id, edited = rlibEdited(r0);
+        const tags = `${mine ? ` <span class="daytag">${routine ? "you have this" : "already yours"}</span>` : ""}${edited ? ` <span class="daytag">changed</span>` : ""}`;
+        return `<li class="rl-item ${block ? "is-mine" : ""} ${on ? "" : "is-off"} ${open ? "is-open" : ""}"><button class="bullet tick-${tickShape()}" data-rl="toggle" data-v="${r.id}" aria-pressed="${on}" ${block ? "disabled" : ""} aria-label="${esc(r.label)}: ${block ? "already in your rituals" : on ? "included" : "left out"}">${tickSVG("rl" + r.id)}</button>
+          <span class="rl-t">${esc(fmtTime(r.time))}</span>
+          <button class="rl-what" data-rl="${block ? "noop" : "edit"}" data-v="${r.id}" aria-expanded="${open}"><span class="rl-label">${esc(r.label)}</span>${tags}
+            ${open ? "" : `<span class="rl-say"><span class="cue">${esc(r.cue)},</span> I ${esc(r.action)}.</span>`}</button>
+          ${open ? rlibForm(r0) : ""}</li>`;
+      }).join("")}</ul>`;
+    }
     const n = v.sel ? [...v.sel].filter(id => items.some(r => r.id === id)).length : 0, nowN = liveHabits().length;
     if (routine && v.ask) h += `<div class="confirm"><p>Use these ${n} rituals instead of your ${nowN}, from today? Past days stay as they were, and a version is kept first.</p>
       <div class="btns"><button class="btn" data-rl="replace">Use these instead</button><button class="btn quiet" data-rl="replace-cancel">Cancel</button></div></div>`;
-    else if (routine) h += `<div class="btns rl-actions"><button class="btn" data-rl="${nowN ? "replace-ask" : "replace"}" ${n ? "" : "disabled"}>${nowN ? `Use these ${n} instead of mine` : `Use these ${n}`}</button>${nowN ? `<button class="btn quiet" data-rl="add" ${n ? "" : "disabled"}>Add to mine</button>` : ""}</div>`;
+    else if (routine) h += `<div class="btns rl-actions"><button class="btn" data-rl="${nowN ? "replace-ask" : "replace"}" ${n ? "" : "disabled"}>${nowN ? `Use these ${n} instead` : `Use these ${n}`}</button>${nowN ? `<button class="btn quiet" data-rl="add" ${n ? "" : "disabled"}>Add to mine</button>` : ""}</div>`;
     else h += `<div class="btns rl-actions"><button class="btn" data-rl="add" ${n ? "" : "disabled"}>${n ? `Add ${n} to mine` : "Pick rituals to add"}</button></div>`;
   }
   return h;
@@ -165,8 +186,13 @@ document.addEventListener("click", e => {
     case "clear": replaceRoutine([], "Cleared. Add your own, or start from a ready-made routine."); ui.rlClearAsk = false; break;
     case "toggle": { const s = ui.rlib.sel; s.has(v) ? s.delete(v) : s.add(v); break; }
     case "edit": ui.rlib.open = ui.rlib.open === v ? null : v; break;
+    case "noop": return;
+    case "cue": rlibEdit(v, "cue", b.dataset.c); break;
+    case "days": { const [id, k] = v.split(":"); ui.rlib.pick = ui.rlib.pick || {};
+      if (k === "pick") ui.rlib.pick[id] = true; else { ui.rlib.pick[id] = false; rlibEdit(id, "days", [...RF_DAYS.find(x => x[0] === k)[2]]); } break; }
+    case "more": ui.rlib.more = ui.rlib.more || {}; ui.rlib.more[v] = !ui.rlib.more[v]; break;
     case "reset": if (ui.rlib.edits) delete ui.rlib.edits[v]; break;
-    case "sec": { const [id, sec] = v.split(":"); rlibEdit(id, "section", sec); break; }
+    case "sec": { const [id, sec] = v.split(":"); rlibEdit(id, "section", sec); ui.rlib.secSet = ui.rlib.secSet || {}; ui.rlib.secSet[id] = true; break; }
     case "day": { const [id, n] = v.split(":"), cur = rlibVal(RLIB_BY_ID[id]).days, d = +n;
       const next = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d].sort();
       if (!next.length) { toast("Keep at least one day"); break; }
@@ -195,4 +221,17 @@ document.addEventListener("input", e => {
   if (ui.rlib.sel && ui.rlib.sel.size !== before) renderKeepFocus();   // only when customising picked it
   const tick = document.querySelector(`[data-rl="toggle"][data-v="${el.dataset.v}"]`); if (tick) tick.setAttribute("aria-pressed", "true");
   const undo = document.querySelector(`[data-rl="reset"][data-v="${el.dataset.v}"]`); if (undo) undo.hidden = !rlibEdited(RLIB_BY_ID[el.dataset.v]);
+  const id = el.dataset.v;
+  // a new action brings a new hard-day suggestion, unless you wrote the hard-day version yourself
+  if (el.dataset.rlF === "tiny") { ui.rlib.tinySet = ui.rlib.tinySet || {}; ui.rlib.tinySet[id] = !!el.value.trim(); }
+  if (el.dataset.rlF === "action" && !(ui.rlib.tinySet && ui.rlib.tinySet[id])) {
+    const orig = RLIB_BY_ID[id], same = el.value.trim().toLowerCase() === orig.action.toLowerCase();
+    rlibEdit(id, "tiny", same ? orig.tiny : "");
+    const t = document.querySelector(`[data-rl-f="tiny"][data-v="${id}"]`); if (t) t.value = same ? orig.tiny : "";
+  }
+  const r = rlibVal(RLIB_BY_ID[id]);
+  const prev = document.querySelector(`[data-rl-prev="${id}"]`); if (prev) prev.innerHTML = rfPrevHTML(r);
+  const tiny = document.querySelector(`[data-rl-f="tiny"][data-v="${id}"]`); if (tiny) tiny.placeholder = tinyFor(r.action);
+  // a new time moves it to the right part of the day, unless you chose one
+  if (el.dataset.rlF === "time" && r.time && !(ui.rlib.secSet && ui.rlib.secSet[id]) && rfSecOf(r.time) !== r.section) { rlibEdit(id, "section", rfSecOf(r.time)); renderKeepFocus(); }
 }, true);
