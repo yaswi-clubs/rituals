@@ -86,6 +86,9 @@ function appearanceScreen() {
     <h3 class="set-h">Ticks</h3>
     <div class="field"><span>Tick in a</span><div class="seg" role="group" aria-label="Tick style">
       ${[["circle", "Circle"], ["box", "Box"]].map(([v, l]) => `<button data-a="tickstyle" data-v="${v}" aria-pressed="${tickShape() === v}">${l}</button>`).join("")}</div></div>
+    <div class="field"><span>Rituals on the day page</span><div class="seg" role="group" aria-label="How rituals show on the day page">
+      ${[["short", "Short names"], ["full", "Full sentences"]].map(([v, l]) => `<button data-a="rowstyle" data-v="${v}" aria-pressed="${(S.settings.rows === "full" ? "full" : "short") === v}">${l}</button>`).join("")}</div>
+      <small class="muted">Short names still show the full "after…, I…" sentence on the one that's up next, on new rituals for their first two weeks, and when you tap one.</small></div>
     <h3 class="set-h">Apple Pencil</h3>
     <div class="field"><span>Write with the Pencil without tapping Draw</span><div class="seg" role="group" aria-label="Pencil writes on the page">
       ${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-a="pencilwrites" data-v="${v}" aria-pressed="${(S.settings.pencilWrites !== 0) === !!v}">${l}</button>`).join("")}</div>

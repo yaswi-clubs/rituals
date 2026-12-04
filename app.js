@@ -197,9 +197,10 @@ function renderToday(){
     ${isToday?"":`<div class="daynav"><a class="linkbtn" href="#today">to today</a></div>`}</header><div class="squiggle" aria-hidden="true"></div>`;
   if(!storageOK) h += `<p class="err">This browser isn't letting the page save. Ticks will be lost when you close it.</p>`;
 
-  h += `<button class="switchrow" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""}>
-    ${BATTERY}
-    <span class="lbl">Low-battery day<small>${L.low?"Tiny versions showing. Each one counts in full.":"Swap in the tiny versions. They still count."}</small></span></button>`;
+  const editingDay = ui.dayDraft && ui.dayDraft.k===k;
+  h += `<div class="daybar"><button class="switchrow compact" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""} aria-label="Low-battery day: swap in the tiny versions">
+    ${BATTERY}<span class="lbl">Low-battery day</span></button>${editingDay ? "" : dayToolsBar(k)}</div>
+    ${L.low ? `<p class="lowsay">Tiny versions showing. Each one counts in full.</p>` : ""}`;
 
   const tinyHint = L.low ? "" : ", and the tiny version is enough";
   if(missed.length && missed.length<=3){
@@ -211,9 +212,8 @@ function renderToday(){
   }
   const markRows = missed.length<=3;
 
-  if(ui.dayDraft && ui.dayDraft.k===k) h += dayEditor(k);
+  if(editingDay) h += dayEditor(k);
   else {
-    h += dayToolsBar(k);
     h += section("morning","Morning", k, L, markRows?missed:[], future);
     h += section("evening","Evening", k, L, markRows?missed:[], future);
   }
@@ -223,10 +223,38 @@ function renderToday(){
   justTicked = null;
 }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+/* Rows are short entries, like rapid logging. The full "after…, I…" sentence shows where it does its work:
+   on the ritual that's up next, on a ritual still being learned (its first two weeks), and when you tap a row. */
+const fullRows = () => S.settings.rows === "full";
+const nowMins = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+const learning = (x,k) => !!x.since && k >= x.since && k < addDays(x.since, 14);
+function nextUpId(k){
+  if(k!==todayKey()) return null;
+  const L = peekLog(k) || {done:{}}, n = nowMins();
+  const open = [...habitsFor(k,"morning"), ...habitsFor(k,"evening")].filter(x=>!L.done[x.id]).sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
+  const x = open.find(x=>mins(timeOn(x,k)) >= n-30); return x ? x.id : null;
+}
+const inkOnDay = (k, ids) => ((S.ink||{})["day:"+k] || []).some(st=>st.a && ids.includes(st.a));
+/* Today only: the part of the day that isn't now folds to one line. Anything you open stays open;
+   a part with your handwriting on it never folds. */
+function isFolded(k, part, ids, busy){
+  if(k!==todayKey() || busy) return false;
+  const key = k+":"+part; if(ui.fold && key in ui.fold) return ui.fold[key];
+  const hr = new Date().getHours();
+  const auto = part==="evening" ? hr<14 : part==="morning" ? hr>=14 : part==="close" ? hr<17 : false;
+  return auto && !inkOnDay(k, ids);
+}
 function section(sec, title, k, L, missed, future){
-  const list = habitsFor(k, sec);
-  const wk = isWeekend(k) && sec==="morning" ? `<span class="tape-sub">weekend times</span>` : "";
-  let h = `<div class="sechead" data-anc="s:${sec}"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${wk}</h2>${DOODLE[sec]}</div><ul class="rows">`;
+  const list = habitsFor(k, sec), done = list.filter(x=>L.done[x.id]).length;
+  const subs = [isWeekend(k) && sec==="morning" ? "weekend times" : "", !future && done ? `${done} of ${list.length}` : ""].filter(Boolean).join(", ");
+  let h = `<div class="sechead" data-anc="s:${sec}"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${subs?`<span class="tape-sub">${subs}</span>`:""}</h2>${DOODLE[sec]}</div>`;
+  const busy = list.some(x=>ui.open===x.id || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id)) || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id==="new:"+sec);
+  if(list.length && isFolded(k, sec, list.map(x=>"h:"+x.id), busy)){
+    const say = done ? `${done} of ${list.length} done` : `${list.length} ${list.length===1?"ritual":"rituals"}, from ${fmtTime(timeOn(list[0],k))}`;
+    return h + `<button class="foldline" data-a="fold" data-v="${sec}" aria-expanded="false">${esc(say)}<span class="foldmore">show</span></button>`;
+  }
+  h += `<ul class="rows">`;
+  const nextId = nextUpId(k), full = fullRows();
   if(!list.length) h += `<li class="empty">Nothing set for this day.</li>`;
   for(const x of list){
     const d = L.done[x.id] || null;
@@ -236,15 +264,20 @@ function section(sec, title, k, L, missed, future){
     const draw = justTicked===x.id ? " draw" : "";
     const editing = ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id;
     const tag = x.extra ? "just this day" : x.changed ? "changed for this day" : "";
-    h += `<li class="row ${d?"done":""} ${x.changed||x.extra?"is-day":""}" data-anc="h:${x.id}">
+    const sentence = `<span class="cue">${esc(x.cue)},</span> I ${esc(action)}.`;
+    const ovAction = ((dayOv(k)||{})[x.id]||{}).action;   // changed for this day: name it by what it is today
+    const name = ovAction ? (autoLabel(ovAction) || x.label) : x.label;
+    const say = !full && (!d && (x.id===nextId || learning(x,k) || showTiny || x.changed) || ui.open===x.id);
+    h += `<li class="row ${d?"done":""} ${x.changed||x.extra?"is-day":""}${x.id===nextId?" next":""}${full?"":" short"}" data-anc="h:${x.id}">
       <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
       <button class="bullet tick-${tickShape()}${d==="tiny"?" tinydone":""}${draw}" aria-pressed="${d?"true":"false"}" data-a="tick" data-id="${x.id}" ${future?"disabled":""}
         aria-label="${esc(x.label)}${d?(d==="tiny"?", done (tiny version)":", done"):", not done"}">${tickSVG(x.id)}</button>
       <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}">
-        <span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(action)}.</span>
+        ${full ? `<span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(action)}.</span>` : `<span class="what">${esc(name)}</span>`}
         ${d==="tiny"?` <span class="tinytag">tiny version</span>`:""}
         ${tag?` <span class="daytag">${tag}</span>`:""}
         ${isMissed?`<span class="note"><span class="again">again today</span></span>`:""}
+        ${say ? `<span class="say">${sentence}</span>` : ""}
       </button>
       ${editing ? dayForm(x,k) : ui.open===x.id?rowMore(x,d,showTiny,future,k):""}
     </li>`;
@@ -316,7 +349,7 @@ function tasksBlock(k, isToday){
   if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
   h += `<form class="addline" data-a="addtask"><span class="plus" aria-hidden="true">•</span>
     <label class="sr" for="newtask">Add a task</label><input id="newtask" class="line" autocomplete="off" enterkeyhint="done" placeholder="add a task" maxlength="140"></form>`;
-  h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
+  if(list.length) h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
   return h;
 }
 
@@ -324,7 +357,11 @@ function tasksBlock(k, isToday){
 function closeBlock(k, L, future){
   if(future) return "";
   const c = L.close || {good:["","",""],line:"",energy:0};
-  let h = `<div class="sechead" data-anc="s:close"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div><div class="closeday" data-anc="close">
+  const head = `<div class="sechead" data-anc="s:close"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div>`;
+  const empty = !(c.good||[]).some(g=>g&&g.trim()) && !(c.line||"").trim() && !c.energy;
+  if(empty && isFolded(k, "close", ["s:close","close"], false))
+    return head + `<button class="foldline" data-a="fold" data-v="close" aria-expanded="false">Tonight: three good things<span class="foldmore">show</span></button>`;
+  let h = `${head}<div class="closeday" data-anc="close">
     <p class="muted small">Three good things, and why each one went well.</p><ol>`;
   for(let i=0;i<3;i++) h += `<li><label class="sr" for="g${i}">Good thing ${i+1}</label><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></li>`;
   h += `</ol>
@@ -493,6 +530,8 @@ document.addEventListener("click", e=>{
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
     case "openrow": ui.open = ui.open===id?null:id; ui.dayEdit=null; break;
+    case "fold": ui.fold = ui.fold || {}; ui.fold[ui.day+":"+v] = false; break;
+    case "rowstyle": S.settings.rows = v==="full" ? "full" : "short"; save(); renderKeepScroll(); return;
     case "dayedit": ui.dayEdit = {k:ui.day, id}; ui.errors=null; break;
     case "dayadd": ui.dayEdit = {k:ui.day, id:"new:"+v}; ui.open=null; ui.errors=null; break;
     case "daycancel": ui.dayEdit = null; ui.errors=null; break;
