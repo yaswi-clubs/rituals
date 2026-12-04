@@ -43,6 +43,21 @@ const RLIB = [
   ["packbag", "evening", "22:00", "Pack my bag", "Before I brush my teeth", "pack my bag and charge my laptop", "plug the laptop in", WK, ["home", "focus"]],
   ["read", "evening", "22:00", "Read in bed", "After I get into bed", "read a paper book for 20 minutes", "read one page", EVERY, ["sleep", "joy"]],
   ["shiftwind", "evening", "23:00", "Shift wind-down", "When I get home from a late shift", "have a warm drink with the lights low and no screens", "dim the lights", EVERY, ["sleep", "calm"]],
+  // school stages (no goal tags: they only appear in the Student routine)
+  ["p_dress", "morning", "07:00", "Dressed", "When I wake up", "get dressed before breakfast", "put my socks on", WK, []],
+  ["p_bag", "morning", "08:00", "Book bag", "After breakfast", "put my book bag and water bottle by the door", "put my book bag by the door", WK, []],
+  ["p_read", "evening", "16:15", "Spellings", "After my snack", "practise my spellings or read for 10 minutes", "read one page", WK, []],
+  ["p_tidy", "evening", "17:30", "Tidy-up", "Before dinner", "put my toys back where they live", "put away three things", EVERY, []],
+  ["p_screens", "evening", "18:30", "Screens off", "When dinner's finished", "turn off screens and give them to a grown-up", "hand over the tablet", EVERY, []],
+  ["p_clothes", "evening", "18:50", "Clothes out", "After my bath", "lay out my clothes for tomorrow", "put my socks out", [7, 1, 2, 3, 4], []],
+  ["p_story", "evening", "19:15", "Story time", "After I get into bed", "read a story with a grown-up", "look at one page together", EVERY, []],
+  ["s_up", "morning", "07:00", "Up on time", "When my alarm goes", "get up and open the curtains", "sit up and put my feet on the floor", WK, []],
+  ["s_breakfast", "morning", "07:20", "Breakfast first", "After I'm dressed", "eat breakfast before I look at my phone", "eat something small", WK, []],
+  ["s_homework", "evening", "16:30", "Homework", "After my after-school snack", "do homework at the table with my phone in another room", "do the first question", WK, []],
+  ["s_test", "evening", "17:30", "Test prep", "After homework", "spend 10 minutes on one thing I'll be tested on", "read one page of notes", WK, []],
+  ["s_bag", "evening", "20:30", "Bag packed", "After I check tomorrow's timetable", "pack my bag, PE kit included", "put my bag by the door", [7, 1, 2, 3, 4], []],
+  ["s_phone", "evening", "21:30", "Phone out", "When it's 9:30", "put my phone on charge outside my bedroom", "put my phone across the room", EVERY, []],
+  ["s_read", "evening", "21:45", "Read", "After I get into bed", "read a book for 15 minutes", "read one page", EVERY, []],
 ].map(([id, section, time, label, cue, action, tiny, days, goals]) => ({ id, section, time, label, cue, action, tiny, days, goals }));
 const RLIB_BY_ID = Object.fromEntries(RLIB.map(r => [r.id, r]));
 
@@ -50,14 +65,19 @@ const RPERSONAS = [
   ["original", "Original", "The routine this journal came with.", "book", null],
   ["parent", "Busy parent", "Calmer mornings and evenings around the school run.", "c-house", ["phonelater", "kidsbreakfast", "schoolbags", "tidy10", "layout", "checkin", "screens"]],
   ["office", "Office or hybrid", "A clear start, a real finish, and a commute that's yours.", "laptop", ["daylight", "commute", "top3", "deskstart", "workstop", "move", "screens"]],
-  ["student", "Student", "Study blocks that happen, and a bag that's packed.", "c-books", ["water", "studyplan", "deskstart", "review", "packbag", "screens", "read"]],
+  ["student", "Student", "School days that run smoothly, at any age.", "c-books", null, [
+    ["primary", "Primary", "For a child to tick, with a grown-up nearby.", ["p_dress", "p_bag", "p_read", "p_tidy", "p_screens", "p_clothes", "p_story"]],
+    ["secondary", "Secondary", "Homework done, bag packed, phone out of the bedroom.", ["s_up", "s_breakfast", "s_homework", "s_test", "s_bag", "s_phone", "s_read"]],
+    ["older", "Sixth form or uni", "Study blocks that happen, and a bag that's packed.", ["water", "studyplan", "deskstart", "review", "packbag", "screens", "read"]]]],
   ["early", "Early bird", "Use the quiet before everyone else is up.", "c-sun", ["quiethour", "water", "stretch", "walk", "lamps", "read"]],
   ["sleep", "Better sleep", "Light in the morning, a slow wind-down at night.", "c-moon", ["daylight", "phonelater", "lamps", "warmshower", "screens", "worry", "read"]],
   ["shift", "Late shifts", "Anchors that move with your shifts, not the clock.", "clock", ["shiftwake", "shiftmeal", "walk", "shiftwind", "worry"]],
   ["gentle", "Gentle days", "Small, kind rituals for low-energy seasons.", "c-tea", ["water", "breathe", "daylight", "restfirst", "lamps", "read"]],
   ["creative", "Creative", "Make room for making things.", "pencil", ["phonelater", "pages", "walk", "make", "read"]],
   ["mover", "Moving more", "Movement that fits around a normal day.", "shoe", ["water", "stretch", "walk", "move", "evestretch"]],
-].map(([id, name, line, icon, items]) => ({ id, name, line, icon, items }));
+].map(([id, name, line, icon, items, stages]) => ({ id, name, line, icon, items: items || [], stages: stages || null }));
+// a routine with stages (Student) shows the chosen stage's set; Secondary until you pick
+const rlibStage = (p, v) => p && p.stages ? (p.stages.find(s => s[0] === v.stage) || p.stages[1]) : null;
 const RGOALS = [["sleep", "Sleep"], ["energy", "Energy"], ["calm", "Calm"], ["focus", "Focus"], ["movement", "Movement"], ["connection", "Connection"], ["home", "Home"], ["joy", "Joy"]];
 
 const normAct = s => (s || "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
@@ -93,11 +113,11 @@ function rlibEdit(id, field, value) {
 }
 function rlibItems() {
   const v = ui.rlib; if (!v || !v.id) return [];
-  const ids = v.by === "goal" ? RLIB.filter(r => r.goals.includes(v.id)).map(r => r.id) : v.id === "original" ? originalIds() : (RPERSONAS.find(p => p.id === v.id) || { items: [] }).items;
+  const ids = v.by === "goal" ? RLIB.filter(r => r.goals.includes(v.id)).map(r => r.id) : v.id === "original" ? originalIds() : (() => { const p = RPERSONAS.find(p => p.id === v.id); const st = rlibStage(p, v); return st ? st[3] : p ? p.items : []; })();
   return ids.map(id => RLIB_BY_ID[id]).filter(Boolean).sort((a, b) => (a.section === b.section ? 0 : a.section === "morning" ? -1 : 1) || mins(a.time) - mins(b.time));
 }
-function rlibPick(by, id) {
-  ui.rlib = { view: true, by, id, sel: new Set() };
+function rlibPick(by, id, stage) {
+  ui.rlib = { view: true, by, id, stage, sel: new Set() };
   // a routine is a whole set, so all of it is picked; ideas skip what you already have
   for (const r of rlibItems()) if (by === "person" || !alreadyYours(r)) ui.rlib.sel.add(r.id);
   ui.rlib.edits = {}; ui.rlib.open = null;
@@ -139,6 +159,9 @@ function ritualLibraryView() {
     h += `<div class="rl-people" role="group" aria-label="Routines">${RPERSONAS.map(p => `<button class="rl-person" data-rl="person" data-v="${p.id}" aria-pressed="${v.id === p.id}">
       <span class="rl-ico">${(STICKER_BY_ID[p.icon] || STICKER_BY_ID.sparkles).svg}</span><span class="rl-name">${esc(p.name)}</span></button>`).join("")}</div>
       <p class="rl-about">${cur ? esc(cur.line) : "Pick one to see what's in it. Nothing changes until you choose."}</p>`;
+    const st = rlibStage(cur, v);
+    if (st) h += `<div class="field rl-stage"><span>School stage</span><div class="seg" role="group" aria-label="School stage">${cur.stages.map(([k, l]) =>
+      `<button data-rl="stage" data-v="${k}" aria-pressed="${st[0] === k}">${esc(l)}</button>`).join("")}</div><small class="muted">${esc(st[2])}</small></div>`;
   }
   const items = rlibItems();
   if (items.length) {
@@ -172,6 +195,7 @@ document.addEventListener("click", e => {
     case "close": ui.rlib = null; window.scrollTo(0, 0); break;
     case "by": ui.rlib = { view: true, by: v }; break;
     case "person": if (ui.rlib && ui.rlib.id === v) ui.rlib = { view: true, by: "person" }; else rlibPick("person", v); break;
+    case "stage": rlibPick("person", ui.rlib.id, v); break;
     case "goal": if (ui.rlib && ui.rlib.id === v) ui.rlib = { view: true, by: "goal" }; else rlibPick("goal", v); break;
     case "replace-ask": ui.rlib.ask = true; break;
     case "replace-cancel": ui.rlib.ask = false; break;
