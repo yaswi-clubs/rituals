@@ -1,3 +1,4 @@
+const BIN_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8c0-.5.4-.9.9-.9h3.2c.5 0 .9.4.9.9V7M6.6 7l.9 12.2c.1.9.8 1.6 1.7 1.6h5.6c.9 0 1.6-.7 1.7-1.6L17.4 7M10.2 10.6l.3 6.4M13.8 10.6l-.3 6.4"/></svg>`;
 "use strict";
 /* =========================================================
    The book: one stitched notebook, every page in date order.
@@ -108,7 +109,7 @@ function visibleLocs(loc) {
    The tap area is the page's own empty margin (at least 30px wide), plus the strip of desk beside it,
    on the outer edge only: left goes back, right goes forward. Nothing is drawn and no space is taken.
    Anything you can press keeps its own tap, and scrolling and swiping are untouched. */
-const EDGE_SKIP = "a,button,input,textarea,select,label,summary,[data-a],[data-flip],[contenteditable],.stk,.stk-layer .stk,.cover-face,.leaf-settings,.leaf-insert";
+const EDGE_SKIP = ".leaf-tools,a,button,input,textarea,select,label,summary,[data-a],[data-flip],[contenteditable],.stk,.stk-layer .stk,.cover-face,.leaf-settings,.leaf-insert";
 function edgeTurnDir(x, y, target) {
   if (ui.view !== "book" || flipping || (typeof drw !== "undefined" && drw.on)) return 0;
   if (target && target.closest && target.closest(EDGE_SKIP)) return 0;
@@ -194,7 +195,11 @@ function renderBook() {
     applyCtx(d); app = body;
     RENDER(d.kind)();
     if (l > 0) leaf.insertAdjacentHTML("beforeend", `<span class="folio" aria-hidden="true">${l}</span>`);
-    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("afterbegin", `<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="Page settings for ${esc(d.title)}">${COG}<span>Page settings</span></button>`);
+    if (l > 0 && d.kind !== "end") {
+      // a journal page can go straight to Recently deleted from here (Undo follows); Page settings keeps its own Delete
+      const pid = d.route.startsWith("page/") ? d.route.slice(5) : null;
+      leaf.insertAdjacentHTML("afterbegin", `<div class="leaf-tools">${pid ? `<button class="leaf-del" data-a="j-deldo" data-p="${esc(pid)}" aria-label="Delete ${esc(d.title)}" title="Delete this page">${BIN_ICON}</button>` : ""}<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="Page settings for ${esc(d.title)}">${COG}<span>Page settings</span></button></div>`);
+    }
     if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<button class="leaf-insert" data-a="j-insert" aria-label="Add a page after ${esc(d.title)}">+ page</button>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
