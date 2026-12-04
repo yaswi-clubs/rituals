@@ -99,7 +99,10 @@ const TEMPLATES = [
   T("goals", "Lists", "Goals", "Goals with a by-when and the first steps.", "c-sun", "year", [
     { k: "t", type: "table", cols: [{ k: "goal", label: "Goal", type: "text" }, { k: "by", label: "By when", type: "text" }, { k: "done", label: "Done", type: "check" }] },
     { k: "why", type: "area", label: "Why these matter", rows: 3 }]),
-  T("packing", "Travel", "Packing list", "A reusable list for trips.", "c-suitcase", "", [
+  T("packing", "Travel", "Packing list", "Where you're off to, and what to pack.", "c-suitcase", "", [
+    { k: "where", type: "text", label: "Where to", ph: "the place, or places" },
+    { k: "when", type: "text", label: "When", ph: "dates" },
+    { k: "weather", type: "text", label: "Weather", ph: "what to expect" },
     { k: "clothes", type: "checklist", tape: "marigold", label: "Clothes", seed: ["Tops", "Trousers", "Jumper", "Pyjamas", "Shoes"] },
     { k: "wash", type: "checklist", tape: "lilac", label: "Wash bag", seed: ["Toothbrush", "Toothpaste", "Skincare"] },
     { k: "tech", type: "checklist", tape: "sage", label: "Tech and documents", seed: ["Chargers", "Passport", "Tickets", "Cards"] }]),
