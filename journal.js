@@ -790,6 +790,7 @@ function journalSubmit(form) {
     p.data[k].entries.push({ amt, note: form.elements.note.value.trim(), date }); save(); render(); return true;
   }
   const inp = form.querySelector("input"), text = inp.value.trim(); if (!text) return true;
+  inp.value = "";   // taken: leaving the box afterwards must not add it again
   if (a === "j-add") D(p, k, []).push({ t: text, s: "open", ...tcNew() });
   if (a === "j-cadd") D(p, k, []).push({ t: text, done: false, ...tcNew() });
   if (a === "j-rowadd") p.data[k].rows.push(text);
@@ -840,6 +841,23 @@ function renderKeepFocus() {
     if (match) { match.focus({ preventScroll: true }); if (pos) try { match.setSelectionRange(pos[0], pos[1]); } catch (_) {} }
   }, 0);
 }
+
+/* Leaving an add-a-line box (the keyboard's Done tick, or tapping elsewhere) keeps what was typed, as Enter does.
+   The page redraws once any tap in progress has finished, so that tap still lands. */
+let jPtrDown = false;
+document.addEventListener("pointerdown", () => { jPtrDown = true; }, true);
+["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, () => setTimeout(() => { jPtrDown = false; }, 0), true));
+document.addEventListener("focusout", e => {
+  const el = e.target, f = el && el.form;
+  if (!f || !/^j-(add|cadd|rowadd)$/.test(f.dataset.a || "") || el !== f.querySelector("input")) return;
+  const text = el.value.trim(), p = pageById(f.dataset.p), k = f.dataset.b; if (!text || !p) return;
+  el.value = "";
+  if (f.dataset.a === "j-add") D(p, k, []).push({ t: text, s: "open", ...tcNew() });
+  else if (f.dataset.a === "j-cadd") D(p, k, []).push({ t: text, done: false, ...tcNew() });
+  else p.data[k].rows.push(text);
+  save();
+  (function redraw() { if (jPtrDown) return setTimeout(redraw, 60); renderKeepFocus(); })();
+});
 
 /* ---------- drag to reorder in the Index ---------- */
 let ixDrag = null;
