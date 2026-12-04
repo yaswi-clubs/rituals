@@ -330,7 +330,8 @@ function renderJournal() {
   h += `<div class="btns"><button class="btn" data-a="j-lib">+ New page</button>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
   app.innerHTML = h;
 }
-const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Colouring: "evening alt" }[g]);
+const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Travel: "tasks alt", Hobbies: "morning", Colouring: "evening alt" }[g])
+  || ["morning", "tasks", "evening"][Math.max(0, COLLECTIONS.indexOf(g)) % 3];   // a new group always gets tape
 
 const PERIOD_WORD = { day: "day", week: "week", month: "month", year: "year" };
 function periodDate(p) { const k = periodKind(p); return k === "day" ? p : k === "week" ? p.slice(2) : k === "month" ? p + "-01" : k === "year" ? p + "-01-01" : todayKey(); }
