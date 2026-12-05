@@ -244,7 +244,7 @@ function renderJournal() {
           const run = items.slice(i, j2 + 1), a = run[0], z = run[run.length - 1], hasToday = run.some(x => x.date === today);
           const target = hasToday ? "day/" + today : a.pages[0].route;
           out.push({ month: a.date.slice(0, 7), first: a.pages[0].route, last: z.pages[z.pages.length - 1].route, today: hasToday,
-            html: `<li class="ix grp-rituals" data-hold="${esc(a.key)}"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>` + slot(z.key, z.title + "'s rituals") });
+            html: `<li class="ix grp-rituals" data-hold="${esc(run.map(x => x.key).join(" "))}"><a class="idx-row" href="#${target}"><span class="idx-ico">${iconFor(a)}</span><span class="idx-t">Rituals${hasToday ? ` <span class="todaytag">today</span>` : ""}<span class="idx-sub">${run.length > 1 ? `${fmt(a.date)} to ${fmt(z.date)}` : fmt(a.date)}</span></span><span class="idx-p">${run.length > 1 ? `pp. ${pno(a.pages[0].route)}–${pno(z.pages[0].route)}` : "p. " + pno(a.pages[0].route)}</span></a></li>` + slot(z.key, z.title + "'s rituals") });
           i = j2; continue;
         }
         const first = it.pages[0].route;
@@ -862,56 +862,16 @@ document.addEventListener("focusout", e => {
 
 /* ---------- drag to reorder in the Index ---------- */
 let ixDrag = null, ixHold = null, ixNoClick = false;
-function startIxDrag(hnd, y, pointerId) {
-  const li = hnd.closest("li.ix"), rows = [...li.parentElement.children].filter(r => r.classList.contains("ix"));
-  const mids = rows.map(r => { const rr = r.getBoundingClientRect(); return rr.top + rr.height / 2; });
-  ixDrag = { key: hnd.dataset.drag, li, rows, mids, y0: y, from: rows.indexOf(li), to: rows.indexOf(li), h: li.getBoundingClientRect().height };
+// positions are kept in page coordinates, so the page can scroll under a held row
+function startIxDrag(li, rows, y, pointerId, capEl, keys) {
+  const sy = window.scrollY, mids = rows.map(r => { const rr = r.getBoundingClientRect(); return rr.top + sy + rr.height / 2; });
+  ixDrag = { key: li.dataset.key, keys, li, rows, mids, y0: y + sy, cy: y, from: rows.indexOf(li), to: rows.indexOf(li), h: li.getBoundingClientRect().height };
   li.classList.add("dragging");
-  try { hnd.setPointerCapture(pointerId); } catch (_) {}
+  try { capEl.setPointerCapture(pointerId); } catch (_) {}
 }
-document.addEventListener("pointerdown", e => {
-  const hnd = e.target.closest("[data-drag]"); if (!hnd) return;
-  e.preventDefault(); e.stopPropagation();
-  startIxDrag(hnd, e.clientY, e.pointerId);
-}, true);
-
-/* Press and hold an Index entry to pick it up: arrange mode opens under your finger and the drag starts.
-   Moving first means you're scrolling; a quick tap still opens the page. */
-const IX_HOLD_MS = 450, IX_SLOP = 8;
-document.addEventListener("pointerdown", e => {
-  const li = e.target.closest("li.ix[data-hold]"); if (!li || ui.arrange || e.button > 0 || (typeof drw !== "undefined" && drw.on)) return;
-  const key = li.dataset.hold, x = e.clientX, y = e.clientY, id = e.pointerId, touched = e.target;
-  clearTimeout(ixHold && ixHold.t);
-  ixHold = { x, y, id, t: setTimeout(() => {
-    const h = ixHold; ixHold = null; if (!h) return;
-    ui.arrange = "hold"; ixNoClick = true;
-    try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
-    renderKeepScroll();
-    // The redraw removes the element the finger landed on, and touch events keep going to it. Keep it in the page,
-    // out of sight, so they still arrive and the page (not the browser) handles the drag.
-    if (touched && !touched.isConnected) { const k = document.getElementById("ix-keep") || Object.assign(document.body.appendChild(document.createElement("div")), { id: "ix-keep" });
-      k.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden"; k.replaceChildren(touched); }
-    const hnd = document.querySelector(`li.ix[data-key="${CSS.escape(key)}"] [data-drag]`); if (!hnd) return;
-    const r = hnd.closest("li.ix").getBoundingClientRect();
-    window.scrollBy(0, r.top + r.height / 2 - h.lastY);          // keep it under the finger
-    startIxDrag(hnd, h.lastY, h.id);
-  }, IX_HOLD_MS), lastY: y };
-});
-document.addEventListener("pointermove", e => {
-  if (!ixHold || e.pointerId !== ixHold.id) return;
-  ixHold.lastY = e.clientY;
-  if (Math.hypot(e.clientX - ixHold.x, e.clientY - ixHold.y) > IX_SLOP) { clearTimeout(ixHold.t); ixHold = null; }
-});
-["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, () => { if (ixHold) { clearTimeout(ixHold.t); ixHold = null; } }));
-// once a row is picked up, the finger drags it instead of scrolling the page
-document.addEventListener("touchmove", e => { if (ixDrag) e.preventDefault(); }, { passive: false });
-// the lifted finger mustn't also open the page; nor the phone's own long-press menu
-document.addEventListener("click", e => { if (ixNoClick) { ixNoClick = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(".idx-items")) e.preventDefault(); });
-document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("li.ix[data-hold], li.ix[data-key]")) e.preventDefault(); });
-document.addEventListener("pointermove", e => {
-  if (!ixDrag) return;
-  const d = ixDrag, dy = e.clientY - d.y0, centre = d.mids[d.from] + dy;
+function ixDragTo(cy) {
+  const d = ixDrag; if (!d) return; d.cy = cy;
+  const dy = cy + window.scrollY - d.y0, centre = d.mids[d.from] + dy;
   d.li.style.transform = `translateY(${dy}px) rotate(-.6deg)`;
   d.to = d.mids.filter((m, i) => i !== d.from && m < centre).length;
   d.rows.forEach((r, i) => {
@@ -921,18 +881,70 @@ document.addEventListener("pointermove", e => {
     if (d.from > d.to && i >= d.to && i < d.from) s = d.h;
     r.style.transform = s ? `translateY(${s}px)` : "";
   });
-});
+}
+// near the top or bottom of the screen, the page scrolls while you hold
+(function edgeScroll() {
+  requestAnimationFrame(edgeScroll);
+  const d = ixDrag; if (!d) return;
+  const bottom = innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tabbar")) || 64) - 40;
+  const v = d.cy < 70 ? -Math.min(14, (70 - d.cy) / 4 + 2) : d.cy > bottom ? Math.min(14, (d.cy - bottom) / 4 + 2) : 0;
+  if (v) { window.scrollBy(0, v); ixDragTo(d.cy); }
+})();
+document.addEventListener("pointerdown", e => {
+  const hnd = e.target.closest("[data-drag]"); if (!hnd) return;
+  e.preventDefault(); e.stopPropagation();
+  const li = hnd.closest("li.ix"), rows = [...li.parentElement.children].filter(r => r.classList.contains("ix"));
+  startIxDrag(li, rows, e.clientY, e.pointerId, hnd, null);
+}, true);
+document.addEventListener("pointermove", e => { if (ixDrag) ixDragTo(e.clientY); });
 function endIxDrag() {
   if (!ixDrag) return;
   const d = ixDrag; ixDrag = null;
   d.rows.forEach(r => r.style.transform = ""); d.li.classList.remove("dragging");
-  const viaHold = ui.arrange === "hold"; if (viaHold) { ui.arrange = false; if (!S.settings.ixHeld) { S.settings.ixHeld = 1; save(); } }   // tip shown until you've used it   // picked up by holding: back to the Index as it was
-  if (d.to !== d.from) { moveItem(d.key, d.to); }
-  if (d.to !== d.from || viaHold) renderKeepScroll();
-  if (viaHold) setTimeout(() => { ixNoClick = false; const k = document.getElementById("ix-keep"); if (k) k.replaceChildren(); }, 400);
+  if (d.keys) {        // picked up by holding, in the Index as it is
+    setTimeout(() => { ixNoClick = false; }, 400);
+    if (!S.settings.ixHeld) { S.settings.ixHeld = 1; save(); }   // the tip has done its job
+    if (d.to !== d.from) {
+      const others = d.rows.filter(r => r !== d.li), at = others[d.to];
+      if (at) placeKeys(d.keys, at.dataset.hold.split(" ")[0], "before");
+      else placeKeys(d.keys, others[others.length - 1].dataset.hold.split(" ").pop(), "after");
+    }
+    renderKeepScroll(); return;
+  }
+  if (d.to !== d.from) { moveItem(d.key, d.to); render(); }
 }
 document.addEventListener("pointerup", endIxDrag);
 document.addEventListener("pointercancel", endIxDrag);
+
+/* Press and hold an Index entry to pick it up and move it, right where it is. Nothing else on the screen changes.
+   In a grouped Index it moves within its own section (dated pages are filed by their date).
+   Moving first means you're scrolling; a quick tap still opens the page. */
+const IX_HOLD_MS = 450, IX_SLOP = 8;
+document.addEventListener("pointerdown", e => {
+  const li = e.target.closest("li.ix[data-hold]"); if (!li || ui.arrange || e.button > 0 || (typeof drw !== "undefined" && drw.on)) return;
+  const x = e.clientX, y = e.clientY, id = e.pointerId;
+  clearTimeout(ixHold && ixHold.t);
+  ixHold = { x, y, id, lastY: y, t: setTimeout(() => {
+    const h = ixHold; ixHold = null; if (!h || !li.isConnected) return;
+    const rows = [...li.parentElement.children].filter(r => r.matches("li.ix[data-hold]"));
+    if (rows.length < 2) return;                       // alone in its section: nothing to reorder
+    ixNoClick = true;
+    try { navigator.vibrate && navigator.vibrate(12); } catch (_) {}
+    startIxDrag(li, rows, h.lastY, h.id, li, li.dataset.hold.split(" "));
+  }, IX_HOLD_MS) };
+});
+document.addEventListener("pointermove", e => {
+  if (!ixHold || e.pointerId !== ixHold.id) return;
+  ixHold.lastY = e.clientY;
+  if (Math.hypot(e.clientX - ixHold.x, e.clientY - ixHold.y) > IX_SLOP) { clearTimeout(ixHold.t); ixHold = null; }
+});
+["pointerup", "pointercancel"].forEach(t => document.addEventListener(t, () => { if (ixHold) { clearTimeout(ixHold.t); ixHold = null; } }));
+// once a row is picked up, the finger drags it instead of scrolling the page
+document.addEventListener("touchmove", e => { if (ixDrag) e.preventDefault(); }, { passive: false });
+// the lifted finger mustn't also open the page; nor the phone's own long-press menu or link dragging
+document.addEventListener("click", e => { if (ixNoClick) { ixNoClick = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest("li.ix[data-hold], li.ix[data-key]")) e.preventDefault(); });
+document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(".idx-items")) e.preventDefault(); });
 
 /* ---------- period pickers ---------- */
 document.addEventListener("click", e => {
