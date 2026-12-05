@@ -843,6 +843,9 @@ body{font-family:var(--font)}
 .ix.grp-reflection::before{background:var(--lilac)} .ix.grp-lists::before{background:var(--marigold)} .ix.grp-colouring::before{background:var(--lilac)} .ix.grp-travel::before{background:var(--sky, #8DB6E2)} .ix.grp-hobbies::before{background:var(--sage)}
 .arranging .ix{display:grid; grid-template-columns:36px 1fr auto; align-items:center; background:var(--paper)}
 .arranging .idx-row.is-static{border-bottom:1px solid var(--divider)}
+.idx-items li.ix[data-hold]{-webkit-touch-callout:none; -webkit-user-select:none; user-select:none}
+.idx-items li.ix[data-hold] a{-webkit-touch-callout:none}
+.ix-holdhint{margin:4px 0 0}
 .ix-handle{width:36px; height:48px; display:grid; place-items:center; color:var(--ink-faint); cursor:grab; touch-action:none; font-size:16px; letter-spacing:-3px; user-select:none}
 .ix-move{display:flex; gap:2px}
 .ix-move button{width:36px; height:40px; border:1.5px solid var(--rule); background:transparent; border-radius:10px; color:var(--ink)}
