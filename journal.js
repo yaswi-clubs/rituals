@@ -212,7 +212,7 @@ function renderJournal() {
   const iconFor = it => it.kind === "front" ? icon(it.icon) : it.kind === "week" ? icon("sun") : it.kind === "day" ? icon("c-sun") : icon((TPL[it.tpl] || {}).icon);
   const groupFor = it => it.kind === "front" ? "front" : (it.kind === "week" || it.kind === "day") ? "rituals" : ((TPL[it.tpl] || {}).group || "").toLowerCase();
   let h = `<header class="jhead"><h1 class="brush">Index</h1>
-      <span class="jhead-btns"><a class="linkbtn" href="#edit">Journal settings</a><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
+      <span class="jhead-btns"><button class="btn ${arranging ? "" : "quiet"}" data-a="j-arrange" aria-pressed="${arranging}">${arranging ? "Done" : "Arrange"}</button></span></header>
     <div class="squiggle" aria-hidden="true"></div>
     ${!arranging && !S.settings.ixHeld && items.length > 1 ? `<p class="small muted ix-holdhint">Tip: press and hold an entry to move it.</p>` : ""}
     <ul class="idx idx-front"><li><a class="idx-row" href="#cover"><span class="idx-ico">${icon("book")}</span><span class="idx-t">Cover<span class="idx-sub">design it in settings</span></span><span class="idx-p"></span></a></li></ul>`;
@@ -416,10 +416,12 @@ function renderPageSheet() {
   const prev = order[i - 1], next = order[i + 1], total = BOOK.length - 2;
   const p = it.kind === "page" ? pageById(it.id) : null, t = p && TPL[p.tpl];
   const kindName = { page: "page", day: "ritual page", week: "week tracker", front: "page" }[it.kind];
-  let h = `<div class="ps-head"><div><p class="ps-kicker">Page settings</p><p class="ps-title brush">${esc(it.title)}</p></div>
-      <button class="iconbtn" data-ps="close" aria-label="Close page settings">&times;</button></div>`;
+  let h = `<div class="ps-head"><div><p class="ps-kicker">More</p><p class="ps-title brush">${esc(it.title)}</p></div>
+      <button class="iconbtn" data-ps="close" aria-label="Close">&times;</button></div>`;
+  // one way into Settings, from the same ⋯ on every page
+  h += `<section class="ps-sec ps-journal"><a class="ps-jset" href="#edit"><span class="ps-jset-t">Settings</span><span class="small muted">Look, cover, rituals, reminder and backups</span><span class="ps-jset-go" aria-hidden="true">›</span></a></section>`;
   // position
-  h += `<section class="ps-sec"><h3 class="set-h first">Position</h3>
+  h += `<section class="ps-sec"><h3 class="set-h first">Move this page</h3>
     <p class="ps-pos"><span class="ps-num">Page ${l} of ${total}</span>
       <span class="small muted">${prev ? `after ${esc(prev.title)}` : "at the start"}${next ? `, before ${esc(next.title)}` : ", at the end"}</span></p>
     <div class="btns ps-steps"><button class="btn quiet" data-ps="earlier" ${i > 0 ? "" : "disabled"}>&lsaquo; Earlier</button><button class="btn quiet" data-ps="later" ${i < order.length - 1 ? "" : "disabled"}>Later &rsaquo;</button>
@@ -446,8 +448,6 @@ function renderPageSheet() {
   else if (p) h += `<button class="btn quiet danger" data-a="j-deldo" data-p="${p.id}">Delete this page</button><p class="small muted">It goes to Recently deleted at the bottom of the Index, with its stickers and drawings, for ${binDays()} days.</p>`;
   else h += `<button class="btn quiet" data-ps="remove">Remove from the journal</button><p class="small muted">Its ${kindName === "ritual page" ? "ticks and notes" : "contents"} are kept. Put it back from the bottom of the Index.</p>`;
   h += `</section>`;
-  // the whole journal's settings live one step further, in the same place you already reach for
-  h += `<section class="ps-sec ps-journal"><a class="ps-jset" href="#edit"><span class="ps-jset-t">Journal settings</span><span class="small muted">Look, cover, rituals and backups</span><span class="ps-jset-go" aria-hidden="true">›</span></a></section>`;
   el.innerHTML = h; el.hidden = false;
 }
 function closePageSheet() { ui.psheet = null; ui.psMove = false; ui.psUndo = null; ui.pdel = false; ui.ppPage = null; renderPageSheet(); }

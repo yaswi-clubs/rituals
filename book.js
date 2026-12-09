@@ -1,3 +1,4 @@
+const DOTS = `<svg viewBox="0 0 28 10" aria-hidden="true"><path d="M4.2 5.3c.1-.8.9-1.3 1.6-1.1.7.2 1 .9.8 1.6-.2.6-1 1-1.6.8-.6-.2-.9-.7-.8-1.3z"/><path d="M13.1 4.9c.2-.7 1-1.1 1.7-.9.7.3.9 1 .7 1.7-.3.6-1 .9-1.7.7-.6-.3-.9-.9-.7-1.5z"/><path d="M22 5.2c.1-.7.8-1.2 1.6-1 .7.2 1.1 1 .8 1.6-.2.7-1 1-1.6.8-.6-.2-.9-.8-.8-1.4z"/></svg>`;
 const BIN_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.8c0-.5.4-.9.9-.9h3.2c.5 0 .9.4.9.9V7M6.6 7l.9 12.2c.1.9.8 1.6 1.7 1.6h5.6c.9 0 1.6-.7 1.7-1.6L17.4 7M10.2 10.6l.3 6.4M13.8 10.6l-.3 6.4"/></svg>`;
 "use strict";
 /* =========================================================
@@ -109,7 +110,7 @@ function visibleLocs(loc) {
    The tap area is the page's own empty margin (at least 30px wide), plus the strip of desk beside it,
    on the outer edge only: left goes back, right goes forward. Nothing is drawn and no space is taken.
    Anything you can press keeps its own tap, and scrolling and swiping are untouched. */
-const EDGE_SKIP = ".leaf-tools,a,button,input,textarea,select,label,summary,[data-a],[data-flip],[contenteditable],.stk,.stk-layer .stk,.cover-face,.leaf-settings,.leaf-insert";
+const EDGE_SKIP = ".leaf-tools,[data-today],a,button,input,textarea,select,label,summary,[data-a],[data-flip],[contenteditable],.stk,.stk-layer .stk,.cover-face,.leaf-settings,.leaf-insert";
 function edgeTurnDir(x, y, target) {
   if (ui.view !== "book" || flipping || (typeof drw !== "undefined" && drw.on)) return 0;
   if (target && target.closest && target.closest(EDGE_SKIP)) return 0;
@@ -198,7 +199,7 @@ function renderBook() {
     if (l > 0 && d.kind !== "end") {
       // a journal page can go straight to Recently deleted from here (Undo follows); Page settings keeps its own Delete
       const pid = d.route.startsWith("page/") ? d.route.slice(5) : null;
-      leaf.insertAdjacentHTML("afterbegin", `<div class="leaf-tools">${pid ? `<button class="leaf-del" data-a="j-deldo" data-p="${esc(pid)}" aria-label="Delete ${esc(d.title)}" title="Delete this page">${BIN_ICON}</button>` : ""}<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="Page settings for ${esc(d.title)}">${COG}<span>Page settings</span></button></div>`);
+      leaf.insertAdjacentHTML("afterbegin", `<div class="leaf-tools">${pid ? `<button class="leaf-del" data-a="j-deldo" data-p="${esc(pid)}" aria-label="Delete ${esc(d.title)}" title="Delete this page">${BIN_ICON}</button>` : ""}<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="More: settings, and moving or removing ${esc(d.title)}"><span class="dots" aria-hidden="true">${DOTS}</span></button></div>`);
     }
     if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<button class="leaf-insert" data-a="j-insert" aria-label="Add a page after ${esc(d.title)}">+ page</button>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
@@ -322,6 +323,11 @@ document.addEventListener("pointerup", e => {
 document.addEventListener("pointercancel", () => { swipe = null; });
 document.addEventListener("click", e => { if (Date.now() < swallowClickUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener("click", e => {
+  const t = e.target.closest("[data-today]"); if (!t) return;   // the cover opens straight onto today
+  e.preventDefault(); e.stopPropagation();
+  const l = locOf("day/" + todayKey()); flipTo(l >= 0 ? l : nextLoc(ui.loc));
+}, true);
+document.addEventListener("click", e => {
   const f = e.target.closest("[data-flip]"); if (!f) return;
   e.preventDefault(); e.stopPropagation();
   flipTo(+f.dataset.flip > 0 ? nextLoc(ui.loc) : prevLoc(ui.loc));
@@ -337,7 +343,7 @@ spreadMQ.addEventListener("change", () => { if (ui.view === "book") render(); })
 const LEGACY = { today: () => "day/" + todayKey(), week: () => "week/" + mondayOf(todayKey()), journal: () => "index" };
 function routeFromHash() {
   const h = decodeURIComponent(location.hash.slice(1));
-  if (!h) return { view: "book", route: "cover" };   // the home address opens on the cover
+  if (!h) return { view: "book", route: "day/" + todayKey() };   // the home address opens on today ("Open on the cover" swaps this at launch)
   if (h === "edit" || h === "settings" || h.startsWith("edit/")) return { view: "edit", sec: h.split("/")[1] || null };
   if (h === "library") return { view: "library" };
   if (LEGACY[h]) return { view: "book", route: LEGACY[h]() };
@@ -366,6 +372,7 @@ function bookBoot() {
   if (fresh && cover().openOnCover && (!location.hash || location.hash === "#today")) history.replaceState(null, "", "#cover");
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (_) {}
   dailySnapshot(); purgeBin();
+  if (fresh && typeof trialOpened === "function") trialOpened();
   const r = routeFromHash();
   BOOK = bookPages();
   ui.view = r.view; ui.setSec = r.sec || null;

@@ -75,11 +75,16 @@ let S = load();
 function save(){
   if(readOnly){ toast("Not saved: this tab is read-only. Reload the page."); return; }
   try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }
-  catch(e){ storageOK = false; trimSnaps(2); try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }catch(_){ toast("Couldn't save on this device. Download a backup from Settings."); } }
+  catch(e){ storageOK = false; trimSnaps(2); storageWarn(); try{ localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; }catch(_){ toast("Couldn't save on this device. Download a backup from Settings."); } }
 }
 /* ---------- snapshots: the last few days, kept on this device ---------- */
 function getSnaps(){ try{ return JSON.parse(localStorage.getItem(SNAP_KEY)||"[]"); }catch(e){ return []; } }
-function putSnaps(list){ for(;;){ try{ localStorage.setItem(SNAP_KEY, JSON.stringify(list)); return true; }catch(e){ if(!list.length) return false; list.shift(); } } }
+function putSnaps(list){ let dropped=0; for(;;){ try{ localStorage.setItem(SNAP_KEY, JSON.stringify(list)); if(dropped) storageWarn(); return true; }catch(e){ if(!list.length){ storageWarn(); return false; } list.shift(); dropped++; } } }
+/* When the device runs short of room, older saved versions are the first to go: say so, once a day. */
+function storageWarn(){
+  try{ if(localStorage.getItem("rituals.warned")===todayKey()) return; localStorage.setItem("rituals.warned", todayKey()); }catch(_){}
+  setTimeout(()=>toast("This device is running out of room for your journal, so older saved versions were dropped. Download a backup from Settings."), 600);
+}
 function trimSnaps(keep){ const l=getSnaps(); while(l.length>keep) l.shift(); putSnaps(l); }
 function snapshot(reason){
   let raw; try{ raw = localStorage.getItem(KEY); }catch(e){ return; }
@@ -205,18 +210,28 @@ function renderToday(){
     ${BATTERY}<span class="lbl">Low-battery day</span></button>${editingDay ? "" : dayToolsBar(k)}</div>
     ${L.low ? `<p class="lowsay">Tiny versions showing. Each one counts in full.</p>` : ""}`;
 
+  if(!editingDay) h += captureLine(k);
+  if(isToday && !editingDay){
+    const age = S.settings.lastBackup ? Math.floor((Date.now()-new Date(S.settings.lastBackup))/864e5) : null, used = S.startDate <= addDays(k,-7);
+    if(used && (age===null || age>7) && !(S.settings.backupSnooze && S.settings.backupSnooze > k))
+      h += `<p class="backup-line">Your journal lives only on this device. <button class="linkbtn" data-a="download">Back it up</button> <button class="linkbtn faint" data-a="backupsnooze">not now</button></p>`;
+  }
+  if(isToday && isoDow(k)===7 && !editingDay) h += `<p class="nudge-line"><a class="linkbtn" href="#week">Your week in a minute</a>: what held, what needs a smaller version.</p>`;
   const tickedN = liveHabits().filter(tracked).length;
   if(isToday && !editingDay && !ui.trackPick && tickedN > 3 && !S.settings.trackKeepAll)
     h += `<div class="trackcard"><p>You're ticking ${tickedN} rituals a day. Ticking only the 2 or 3 you're still learning takes less effort; the rest stay on the page as cues.</p>
       <div class="btns"><button class="btn" data-a="trackpick">Choose what to tick</button><button class="btn quiet" data-a="trackall">Keep ticking all</button></div></div>`;
   if(isToday && ui.trackPick){ h += trackPicker(); h += tasksBlock(k, isToday); app.innerHTML = h; justTicked = null; return; }
   const tinyHint = L.low ? "" : ", and the tiny version is enough";
-  if(missed.length && missed.length<=3){
-    const names = missed.map(m=>m.label.toLowerCase());
-    const list = names.length===1?names[0]:names.slice(0,-1).join(", ")+" and "+names[names.length-1];
-    h += `<p class="nudge">${esc(cap(list))} slipped yesterday. One miss changes nothing; today is the one that counts${tinyHint}.</p>`;
+  const away = awayDays(k), anyToday = Object.keys(L.done||{}).length > 0;
+  if(away >= 2 && !anyToday && !(S.settings.freshDone === k)){
+    const old = S.tasks.filter(t=>t.date<k && t.status==="open").length;
+    h += `<div class="fresh"><p class="fresh-h">A fresh page.</p><p>Nothing to catch up on. Start with whatever is next${L.low?"":", and the tiny version counts in full"}.</p>
+      <div class="btns">${L.low?"":`<button class="btn" data-a="freshlow">Make today a low-battery day</button>`}${old?`<button class="btn quiet" data-a="freshtasks">Let go of ${old} old ${old===1?"task":"tasks"}</button>`:""}<button class="linkbtn" data-a="freshok">OK</button></div></div>`;
   } else if(missed.length){
-    h += `<p class="nudge">Yesterday got away from you. That happens, and one day changes nothing. Today is the one that counts${tinyHint}.</p>`;
+    const names = missed.map(m=>m.label.toLowerCase());
+    const list = missed.length<=3 ? (names.length===1?names[0]:names.slice(0,-1).join(", ")+" and "+names[names.length-1]) : "a few";
+    h += `<p class="nudge-line">${esc(cap(list))} slipped yesterday. Today is the one that counts${tinyHint}.</p>`;
   }
   const markRows = missed.length<=3;
 
@@ -231,6 +246,22 @@ function renderToday(){
   justTicked = null;
 }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+/* Rapid logging, as in a paper bullet journal: • a task, – a note. Start with "-" to make a note. */
+function captureLine(k){
+  const note = ui.capKind === "note";
+  return `<form class="capture" data-a="capture" role="search" aria-label="Rapid log">
+    <button type="button" class="capkind" data-a="capkind" aria-label="${note?"Writing a note. Tap to write a task":"Writing a task. Tap to write a note"}">${note?"–":"•"}</button>
+    <label class="sr" for="capture">${note?"Add a note":"Add a task"}</label>
+    <input id="capture" class="line" autocomplete="off" enterkeyhint="done" maxlength="200" placeholder="${note?"a note: a thought, an idea":"a task, or start with – for a note"}">
+  </form>`;
+}
+/* After two or more days away: no tally of what was missed; a fresh page instead. */
+function awayDays(k){
+  if(k!==todayKey()) return 0;
+  let n=0, d=addDays(k,-1);
+  while(d >= S.startDate && n < 60){ const L=peekLog(d); if(L && Object.keys(L.done||{}).length) break; n++; d=addDays(d,-1); }
+  return d < S.startDate ? 0 : n;
+}
 function trackPicker(){
   const sel = ui.trackSel || new Set(), rows = sec => liveHabits().filter(h=>h.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
   const group = (sec, title) => { const r = rows(sec); return r.length ? `<h3 class="tp-h">${title}</h3><ul class="tp-list">${r.map(h=>`<li><button class="tp-item" data-a="tracktoggle" data-id="${h.id}" aria-pressed="${sel.has(h.id)}">
@@ -365,6 +396,12 @@ function tasksBlock(k, isToday){
   const earlier = isToday ? S.tasks.filter(t=>t.date<k && t.status==="open") : [];
   let h = `<div class="sechead" data-anc="s:tasks"><h2 class="tape tasks">Also today</h2>${DOODLE.tasks}</div><ul class="rows">`;
   for(const t of list){
+    if(t.status==="note"){
+      h += `<li class="row task note" data-anc="t:${t.id}"><span class="time"></span><span class="sig" aria-hidden="true">–</span>
+        <button class="intent" data-a="opentask" data-id="${t.id}" aria-expanded="${ui.taskOpen===t.id}"><span class="what">${esc(t.text)}</span></button>
+        ${ui.taskOpen===t.id?`<div class="more"><div class="actions"><button class="linkbtn" data-a="notetask" data-id="${t.id}">make it a task</button><button class="linkbtn" data-a="taskdel" data-id="${t.id}">remove</button></div></div>`:""}</li>`;
+      continue;
+    }
     h += `<li class="row task ${t.status}" data-anc="t:${t.id}">
       <span class="time"></span>
       <button class="sig" data-a="tasktoggle" data-id="${t.id}" aria-label="${esc(t.text)}: ${SIGNAME[t.status]}">${taskMark(t)}</button>
@@ -380,9 +417,8 @@ function tasksBlock(k, isToday){
   }
   h += `</ul>`;
   if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
-  h += `<form class="addline" data-a="addtask"><span class="plus" aria-hidden="true">•</span>
-    <label class="sr" for="newtask">Add a task</label><input id="newtask" class="line" autocomplete="off" enterkeyhint="done" placeholder="add a task" maxlength="140"></form>`;
-  if(list.length) h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
+  if(!list.length) h += `<p class="small muted empty-log">Nothing logged yet. Use the line at the top of the page.</p>`;
+  if(list.some(t=>t.status!=="note")) h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
   return h;
 }
 
@@ -393,16 +429,42 @@ function closeBlock(k, L, future){
   const head = `<div class="sechead" data-anc="s:close"><h2 class="tape evening alt">Close the day</h2>${DOODLE.close}</div>`;
   const empty = !(c.good||[]).some(g=>g&&g.trim()) && !(c.line||"").trim() && !c.energy;
   if(empty && isFolded(k, "close", ["s:close","close"], false))
-    return head + `<button class="foldline" data-a="fold" data-v="close" aria-expanded="false">Tonight: three good things<span class="foldmore">show</span></button>`;
+    return head + `<button class="foldline" data-a="fold" data-v="close" aria-expanded="false">Tonight: one good thing and your energy<span class="foldmore">show</span></button>`;
+  const more = ui.closeMore || [1,2].some(i=>(c.good[i]||"").trim()) || (c.line||"").trim();
   let h = `${head}<div class="closeday" data-anc="close">
-    <p class="muted small">Three good things, and why each one went well.</p><ol>`;
-  for(let i=0;i<3;i++) h += `<li><label class="sr" for="g${i}">Good thing ${i+1}</label><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></li>`;
-  h += `</ol>
-    <label class="field"><span>One line about today</span><input class="line" data-close="line" value="${esc(c.line||"")}" maxlength="280" autocomplete="off"></label>
+    <label class="field"><span>One good thing today</span><input id="g0" class="line" data-close="good" data-i="0" value="${esc(c.good[0]||"")}" maxlength="200" autocomplete="off"></label>
     <div class="field"><span id="energylbl">Energy today</span><div class="energy" role="group" aria-labelledby="energylbl">`;
   for(let n=1;n<=5;n++) h += `<button class="e" data-a="energy" data-n="${n}" aria-pressed="${c.energy===n}" aria-label="Energy ${n} of 5">${CIRCLE}${n}</button>`;
-  h += `<span class="small faint">&nbsp;1 flat, 5 bright</span></div></div><div class="savedmark" id="savedmark" aria-live="polite"></div></div>`;
+  h += `<span class="small faint">&nbsp;1 flat, 5 bright</span></div></div>`;
+  if(more){
+    for(let i=1;i<3;i++) h += `<label class="field"><span>${i===1?"Another good thing":"And one more"}</span><input id="g${i}" class="line" data-close="good" data-i="${i}" value="${esc(c.good[i]||"")}" maxlength="200" autocomplete="off"></label>`;
+    h += `<label class="field"><span>One line about today</span><input class="line" data-close="line" value="${esc(c.line||"")}" maxlength="280" autocomplete="off"></label>`;
+  } else h += `<p class="close-more"><button class="linkbtn" data-a="closemore">+ more good things, or a line about today</button></p>`;
+  if((c.good[0]||"").trim() && c.energy){
+    const tmr = addDays(k,1), first = [...habitsFor(tmr,"morning"), ...habitsFor(tmr,"evening")].find(tracked);
+    h += `<p class="closed-mark">Day closed.${first?` Tomorrow starts with ${esc(first.label.toLowerCase())} at ${esc(fmtTime(timeOn(first,tmr)))}.`:""}</p>`;
+  }
+  h += `<div class="savedmark" id="savedmark" aria-live="polite"></div></div>`;
   return h;
+}
+
+/* A week in a minute: counted from what's already ticked, nothing extra to log. */
+function weekSummary(days, today){
+  const past = days.filter(d=>d<=today); if(!past.length) return "";
+  const hs = S.habits.filter(x=>tracked(x) && days.some(d=>appliesOn(x,d)));
+  let due=0, got=0, tiny=0; const per=[];
+  for(const x of hs){ let dx=0, gx=0; for(const d of past){ if(!appliesOn(x,d) || skippedOn(x,d)) continue; dx++; const st=doneState(d,x.id); if(st){ gx++; if(st==="tiny") tiny++; } } due+=dx; got+=gx; if(dx) per.push([x,gx,dx]); }
+  const en = past.map(d=>{ const L=peekLog(d); return L&&L.close&&L.close.energy||0; }).filter(Boolean);
+  // only say something once there's enough of the week to say it about, and name at most three
+  const steady = per.filter(([,g,d])=>d>=4 && g/d>=.7).sort((a,b)=>b[1]/b[2]-a[1]/a[2]).slice(0,3).map(([x])=>x.label);
+  const shaky = got ? per.filter(([,g,d])=>d>=4 && g/d<.4).sort((a,b)=>a[1]/a[2]-b[1]/b[2]).slice(0,3).map(([x])=>x.label) : [];
+  const parts = [];
+  if(due) parts.push(`${got} of ${due} ticked${tiny?`, ${tiny} of them tiny`:""}`);
+  if(en.length) parts.push(`energy averaged ${(en.reduce((a,b)=>a+b,0)/en.length).toFixed(1)}`);
+  let h = `<div class="wsum"><p>${esc(cap(parts.join("; ")||"Nothing ticked yet"))}.</p>`;
+  if(steady.length) h += `<p class="small muted">Steady: ${esc(steady.join(", "))}.${steady.length?" If one feels automatic, it can become a cue.":""}</p>`;
+  if(shaky.length) h += `<p class="small muted">Struggling: ${esc(shaky.join(", "))}. Try a smaller version or a different cue.</p>`;
+  return h + `</div>`;
 }
 
 /* ---------- render: week ---------- */
@@ -414,20 +476,25 @@ function renderWeek(){
   let h = `<header class="weekhead"><span></span>
     <div style="text-align:center"><h1 style="font-size:30px">Week ${isoWeek(mon)}</h1><div class="weekno">${esc(range)}</div></div>
     <span></span></header>`;
+  h += weekSummary(days, today);
   h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
     const hs = S.habits.filter(x=>tracked(x) && x.section===sec && days.some(d=>appliesOn(x,d)) ).sort((a,b)=>mins(a.time)-mins(b.time));
     if(!hs.length) continue;
     h += `<tr class="sect"><td colspan="8">${title}</td></tr>`;
     for(const x of hs){
-      h += `<tr data-anc="w:${x.id}"><th class="label" scope="row" title="${esc(x.label)}">${esc(x.label)}</th>`;
+      const due = days.filter(d=>d<=today && appliesOn(x,d) && !skippedOn(x,d)), got = due.filter(d=>doneState(d,x.id)).length;
+      h += `<tr data-anc="w:${x.id}"><th class="label" scope="row" title="${esc(x.label)}">${esc(x.label)}${due.length?` <span class="wcount">${got}/${due.length}</span>`:""}</th>`;
       for(const d of days){
         const st = doneState(d,x.id);
         let cell;
-        if(st) cell = `<span title="${st==="tiny"?"tiny version":"done"}">${wobblyBox(x.id+d, st==="tiny"?"tiny":"done")}<span class="sr">${st==="tiny"?"done, tiny":"done"}</span></span>`;
+        // past days and today can be ticked from here: tap once for done, again for the tiny version, again to clear
+        const tap = (inner, label) => d<=today && appliesOn(x,d) && !skippedOn(x,d)
+          ? `<button class="wcell" data-a="wtick" data-id="${x.id}" data-v="${d}" aria-label="${esc(x.label)}, ${esc(DAYSHORT[isoDow(d)])}: ${label}">${inner}</button>` : inner;
+        if(st) cell = tap(`<span title="${st==="tiny"?"tiny version":"done"}">${wobblyBox(x.id+d, st==="tiny"?"tiny":"done")}</span>`, st==="tiny"?"done, tiny":"done");
         else if(!appliesOn(x,d)) cell = `${wobblyBox(x.id+d,"na")}<span class="sr">not scheduled</span>`;
         else if(skippedOn(x,d)) cell = `<span title="skipped that day">${wobblyBox(x.id+d,"na")}<span class="sr">skipped that day</span></span>`;
-        else cell = `${wobblyBox(x.id+d, d>today?"future":"open")}<span class="sr">${d>today?"to come":"not ticked"}</span>`;
+        else cell = tap(wobblyBox(x.id+d, d>today?"future":"open"), d>today?"to come":"not ticked");
         h += `<td>${cell}</td>`;
       }
       h += `</tr>`;
@@ -446,7 +513,7 @@ function renderWeek(){
   h += `<tr><th class="label" scope="row">Low battery</th>${days.map(d=>`<td>${peekLog(d)&&peekLog(d).low?`<span class="num">lo</span>`:`<span class="na">·</span>`}</td>`).join("")}</tr>`;
   h += `<tr><th class="label" scope="row">Good things</th>${days.map(d=>{const g=peekLog(d)&&peekLog(d).close?peekLog(d).close.good.filter(s=>s&&s.trim()).length:0;return `<td class="num">${g||`<span class="na">·</span>`}</td>`;}).join("")}</tr>`;
   h += `</tbody></table>
-  <p class="legend">✓ done, small ✓ tiny version (it counts), empty box still open, hatched not scheduled or skipped. Energy shades from pale to bright. No streaks, on purpose: see Why.</p>`;
+  <p class="legend">Tap a box to tick it: once for done, again for the tiny version (it counts). Hatched means not scheduled or skipped. No streaks, on purpose.</p>`;
   app.innerHTML = h;
 }
 
@@ -465,16 +532,18 @@ function renderWhy(){
   <p class="cite">Fogg, B. J. (2019). Tiny Habits: The Small Changes That Change Everything. Houghton Mifflin Harcourt.</p>
 
   <h2>No streaks, and never miss twice</h2>
-  <p>A study followed 96 volunteers adding one daily behaviour for 84 days. The median time to reach a plateau of automaticity was 66 days, ranging from 18 to 254. Missing one opportunity did not materially affect the process. So there's no streak counter to break and nothing to feel bad about. The only rule is not to miss twice: if something slipped yesterday, today says so once, gently.</p>
+  <p>A study followed 96 volunteers adding one daily behaviour for 84 days. The median time to reach a plateau of automaticity was 66 days, ranging from 18 to 254. Missing one opportunity did not materially affect the process. A 2024 review of later studies found medians of 59 to 66 days but averages of 106 to 154, and individuals anywhere from 4 to 335 days, so plan for months, not weeks. That's why only the rituals you're still learning get a tick; the ones already automatic stay on the page as cues. There's no streak counter to break and nothing to feel bad about. The only rule is not to miss twice: if something slipped yesterday, today says so once, gently.</p>
   <p class="cite">Lally, P., van Jaarsveld, C. H. M., Potts, H. W. W. &amp; Wardle, J. (2010). How are habits formed: Modelling habit formation in the real world. European Journal of Social Psychology, 40, 998–1009.</p>
+  <p class="cite">Time to form a habit: A systematic review and meta-analysis of health behaviour habit formation and its determinants (2024). Healthcare, 12(23), 2488.</p>
 
   <h2>Weekends close to weekdays</h2>
   <p>"Social jetlag" is the gap between your body clock and your social schedule, seen in the shift in sleep timing between work days and free days. Researchers found it associated with poorer sleep quality and wellbeing. The defaults keep weekend mornings one hour later, and Edit flags a weekend time that drifts further than that. The one-hour line is a working rule of thumb, not a figure from this paper.</p>
   <p class="cite">Wittmann, M., Dinich, J., Merrow, M. &amp; Roenneberg, T. (2006). Social jetlag: Misalignment of biological and social time. Chronobiology International, 23(1–2), 497–509.</p>
 
-  <h2>Three good things</h2>
-  <p>In a randomised, placebo-controlled study, people wrote down three things that went well each day, and why, for one week. They were happier and less depressed than at the start one month later, and still were at three and six months. Those who kept it up on their own did best. Close the day adds a one-line journal and a 1 to 5 energy rating, so the week view shows how you're actually running.</p>
+  <h2>One good thing</h2>
+  <p>In a randomised, placebo-controlled study, people wrote down three things that went well each day, and why, for one week. They were happier and less depressed than at the start one month later, and still were at three and six months. Those who kept it up on their own did best. Later evidence is more modest: a 2020 meta-analysis of 27 studies found gratitude exercises only slightly better than neutral writing for low mood and anxiety. So Close the day asks for just one good thing and a 1 to 5 energy rating, with more there if you want it; the week view then shows how you're actually running.</p>
   <p class="cite">Seligman, M. E. P., Steen, T. A., Park, N. &amp; Peterson, C. (2005). Positive psychology progress: Empirical validation of interventions. American Psychologist, 60(5), 410–421.</p>
+  <p class="cite">Cregg, D. R. &amp; Cheavens, J. S. (2020). Gratitude interventions: Effective self-help? A meta-analysis of the impact on symptoms of depression and anxiety. Journal of Happiness Studies.</p>
 
   <h2>It's yours to change</h2>
   <p>Self-determination theory holds that motivation lasts when it feels self-endorsed, and names three needs: autonomy, competence and relatedness. So everything is editable: each ritual, its time, its tiny version and the days it applies. The defaults are a starting point, not a prescription.</p>
@@ -582,6 +651,14 @@ document.addEventListener("click", e=>{
     case "editfrom": { const x=S.habits.find(h=>h.id===id); ui.view="edit"; ui.setSec="rituals"; ui.edit=id; ui.draft={...x, days:[...x.days]}; ui.errors=null; ui.confirm=null; history.pushState(null,"","#edit/rituals"); render(); const el=app.querySelector("form.form"); if(el) el.scrollIntoView({block:"start"}); return; }
     case "tasktoggle": { const t=S.tasks.find(x=>x.id===id); t.status = t.status==="open"?"done":"open"; save(); break; }
     case "opentask": ui.taskOpen = ui.taskOpen===id?null:id; break;
+    case "wtick": { const L=dayLog(v), cur=L.done[id]; if(!cur) L.done[id]="full"; else if(cur==="full") L.done[id]="tiny"; else delete L.done[id]; save(); renderKeepScroll(); return; }
+    case "backupsnooze": S.settings.backupSnooze = addDays(todayKey(), 7); save(); break;
+    case "notetask": { const t=S.tasks.find(x=>x.id===id); if(t){ t.status="open"; } ui.taskOpen=null; save(); break; }
+    case "capkind": { ui.capKind = ui.capKind==="note" ? "task" : "note"; const val=(document.getElementById("capture")||{}).value||""; render(); const c=document.getElementById("capture"); if(c){ c.value=val; c.focus(); } return; }
+    case "freshlow": { const L=dayLog(ui.day); L.low=true; S.settings.freshDone=ui.day; save(); toast("Low-battery day: tiny versions showing"); break; }
+    case "freshtasks": { S.tasks.filter(t=>t.date<ui.day && t.status==="open").forEach(t=>t.status="dropped"); save(); toast("Old tasks let go"); break; }
+    case "freshok": S.settings.freshDone=ui.day; save(); break;
+    case "closemore": ui.closeMore = true; break;
     case "taskset": { const t=S.tasks.find(x=>x.id===id); if(v==="moved") moveTask(t); else t.status=v; ui.taskOpen=null; save(); if(v==="moved") toast("Moved to tomorrow"); break; }
     case "taskdel": S.tasks = S.tasks.filter(x=>x.id!==id); ui.taskOpen=null; save(); break;
     case "migrate": { const k=ui.day; S.tasks.filter(t=>t.date<k && t.status==="open").forEach(t=>{ t.status="moved"; S.tasks.push({id:uid(), text:t.text, date:k, status:"open", from:t.date, origin:t.id}); }); save(); break; }
@@ -640,10 +717,13 @@ function fallbackCopy(s,done){
 document.addEventListener("submit", e=>{
   const f = e.target; e.preventDefault();
   if(journalSubmit(f)) return;
-  if(f.dataset.a==="addtask"){
-    const inp=f.querySelector("input"); const text=inp.value.trim(); if(!text) return;
-    S.tasks.push({id:uid(), text, date:ui.day, status:"open"}); save(); render();
-    const n=document.getElementById("newtask"); if(n) n.focus();
+  if(f.dataset.a==="addtask" || f.dataset.a==="capture"){
+    const inp=f.querySelector("input"); let text=inp.value.trim(); if(!text) return;
+    let note = ui.capKind==="note";
+    if(/^[-–—]\s*/.test(text)){ note = true; text = text.replace(/^[-–—]\s*/,""); if(!text) return; }
+    S.tasks.push({id:uid(), text, date:ui.day, status: note?"note":"open"}); save(); render();
+    const n=document.getElementById("capture"); if(n) n.focus();
+    toast(note ? "Noted" : "Added to today", ); 
   }
   if(f.dataset.a==="daysave"){
     const k=ui.day, id=f.dataset.id, g=n=>(f.elements[n].value||"").trim();

@@ -9,6 +9,7 @@ const SET_SECTIONS = [
   { id: "appearance", title: "Appearance", icon: "c-rainbow", desc: "Colours, paper, dots and lines, ink and handwriting" },
   { id: "cover", title: "Cover and title page", icon: "book", desc: "The outside of the journal and its first page" },
   { id: "rituals", title: "Rituals", icon: "c-sun", desc: "Your morning and evening routine" },
+  { id: "daily", title: "Day page and reminder", icon: "pencil", desc: "Ticks, how rituals show, a daily reminder, Apple Pencil" },
   { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, backups to keep elsewhere, and recently deleted pages" },
 ];
 const PRESETS = [
@@ -24,7 +25,7 @@ function renderSettings() {
   if (sec !== "rituals") { ui.rlib = null; ui.rlClearAsk = false; }   // coming back lands on your rituals, not mid-browse
   // inside ready-made routines, the only way back is to your rituals
   const back = sec === "rituals" && ui.rlib && ui.rlib.view ? "" : sec ? `<a class="linkbtn set-back" href="#edit">&lsaquo; Settings</a>` : `<a class="linkbtn set-back" href="#index">&lsaquo; Journal</a>`;
-  const screen = { appearance: appearanceScreen, cover: coverScreen, rituals: ritualsScreen, data: dataScreen }[sec] || settingsHome;
+  const screen = { appearance: appearanceScreen, cover: coverScreen, rituals: ritualsScreen, data: dataScreen, daily: dailyScreen, trial: trialScreen }[sec] || settingsHome;
   app.innerHTML = `<div class="settings">${back}${screen()}</div>`;
 }
 
@@ -47,6 +48,7 @@ function settingsHome() {
     cover: `"${C.title || "Rituals"}", ${C.colour} ${C.texture}`,
     rituals: `${morning + evening} rituals: ${morning} morning, ${evening} evening`,
     data: `${snaps.length} ${snaps.length === 1 ? "version" : "versions"} kept. ${backupLine()}`,
+    daily: `${tickShape() === "box" ? "Boxes" : "Circles"}, ${S.settings.rows === "full" ? "full sentences" : "short names"}${S.settings.remindAt ? `, reminder at ${fmtTime(S.settings.remindAt)}` : ", no reminder yet"}`,
   };
   let h = `<h1>Settings</h1>`;
   if (loadProblem) h += `<a class="set-alert" href="#edit/data"><strong>${esc(loadProblem)}.</strong> The old data was set aside, not lost. Open Versions and backup to restore it.</a>`;
@@ -59,7 +61,8 @@ function settingsHome() {
       <span class="set-ico">${STICKER_BY_ID[s.icon].svg}</span>
       <span class="set-txt"><span class="set-t">${s.title}</span><span class="set-s">${esc(summary[s.id])}</span></span>
       <span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li>`).join("")}</ul>`;
-  h += `<ul class="set-list set-minor"><li><a class="set-row" href="#why"><span class="set-ico">${STICKER_BY_ID.key.svg}</span><span class="set-txt"><span class="set-t">How this journal works</span><span class="set-s">The research behind each feature</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li></ul>`;
+  h += `<ul class="set-list set-minor"><li><a class="set-row" href="#edit/trial"><span class="set-ico">${STICKER_BY_ID["c-star"].svg}</span><span class="set-txt"><span class="set-t">Your four-week trial</span><span class="set-s">Private numbers: is it worth keeping?</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li>
+    <li><a class="set-row" href="#why"><span class="set-ico">${STICKER_BY_ID.key.svg}</span><span class="set-txt"><span class="set-t">How this journal works</span><span class="set-s">The research behind each feature</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li></ul>`;
   h += `<p class="small faint set-foot">Works offline once loaded. No account, no tracking. Everything stays on this device.</p>`;
   return h;
 }
@@ -83,6 +86,16 @@ function appearanceScreen() {
     <h3 class="set-h">Ready-made looks</h3><div class="presets">${PRESETS.map(presetCard).join("")}</div>
     <h3 class="set-h">Colours and paper</h3>${swatchRow("look", "palette", L.palette)}${swatchRow("look", "paper", L.paper)}${swatchRow("look", "pattern", L.pattern)}${swatchRow("look", "detail", L.detail)}
     <h3 class="set-h">Ink and handwriting</h3>${swatchRow("look", "ink", L.ink)}${swatchRow("look", "font", L.font)}${swatchRow("look", "size", L.size)}
+    <h3 class="set-h">Night</h3>
+    <div class="field"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
+      ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>
+    ${swatchRow("look", "night", L.night)}
+    <p class="set-reset"><button class="linkbtn" data-look="reset">Back to the original look</button></p>`;
+}
+/* ---------- day page and reminder ---------- */
+function dailyScreen() {
+  const t = S.settings.remindAt || "21:00";
+  return `<h1>Day page and reminder</h1>
     <h3 class="set-h">Ticks</h3>
     <div class="field"><span>Tick in a</span><div class="seg" role="group" aria-label="Tick style">
       ${[["circle", "Circle"], ["box", "Box"]].map(([v, l]) => `<button data-a="tickstyle" data-v="${v}" aria-pressed="${tickShape() === v}">${l}</button>`).join("")}</div></div>
@@ -93,12 +106,32 @@ function appearanceScreen() {
     <div class="field"><span>Write with the Pencil without tapping Draw</span><div class="seg" role="group" aria-label="Pencil writes on the page">
       ${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-a="pencilwrites" data-v="${v}" aria-pressed="${(S.settings.pencilWrites !== 0) === !!v}">${l}</button>`).join("")}</div>
       <small class="muted">On blank paper the Pencil writes. On a tick, a button or a text box it taps and types as usual. Fingers scroll and turn pages.</small></div>
-    <h3 class="set-h">Night</h3>
-    <div class="field"><span>Day or night</span><div class="seg" role="group" aria-label="Day or night">
-      ${[["auto", "Match device"], ["day", "Day"], ["night", "Night"]].map(([v, l]) => `<button data-a="theme" data-v="${v}" aria-pressed="${S.settings.theme === v}">${l}</button>`).join("")}</div></div>
-    ${swatchRow("look", "night", L.night)}
-    <p class="set-reset"><button class="linkbtn" data-look="reset">Back to the original look</button></p>`;
+    <h3 class="set-h">A daily reminder</h3>
+    <p class="muted">A web journal can't send its own reminders on iPhone, so put one in the apps that can. One a day is enough: a nudge to open the journal, tied to a moment you already have.</p>
+    <div class="field"><span>Remind me at</span><input class="line rem-time" type="time" id="remindAt" value="${esc(t)}"></div>
+    <div class="btns"><button class="btn" data-a="remindics">Add to my calendar</button></div>
+    <p class="small muted">Downloads a calendar event that repeats every day with an alert. Open it and tap Add.</p>
+    <details class="rem-steps"><summary>Or use an iPhone Shortcut</summary>
+      <ol><li>Open Shortcuts, then Automation, then New Automation.</li><li>Choose Time of Day, pick your time, and Run Immediately.</li>
+      <li>Add the action Show Notification, with "Open Rituals".</li></ol>
+      <p class="small muted">Open the journal from your Home Screen. A link opens Safari, which keeps a separate copy of the journal.</p></details>`;
 }
+function remindICS(t) {
+  const [hh, mm] = t.split(":"), d = todayKey().replace(/-/g, "");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rituals//Reminder//EN", "BEGIN:VEVENT", `UID:rituals-daily-${Date.now()}@rituals`, `DTSTAMP:${stamp}`,
+    `DTSTART:${d}T${hh}${mm}00`, "DURATION:PT5M", "RRULE:FREQ=DAILY", "SUMMARY:Open Rituals", "DESCRIPTION:Tick what's next. The tiny version counts.",
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Open Rituals", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest('[data-a="remindics"]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const t = (document.getElementById("remindAt") || {}).value || "21:00";
+  S.settings.remindAt = t; save();
+  const u = URL.createObjectURL(new Blob([remindICS(t)], { type: "text/calendar" })), l = document.createElement("a");
+  l.href = u; l.download = "rituals-reminder.ics"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+  toast(`Reminder for ${fmtTime(t)} downloaded. Open it to add it to your calendar.`);
+}, true);
 function lookPreview() {
   return `<div class="lookprev" aria-hidden="true"><div class="lookprev-page">
       <span class="tape morning lp-tape">Morning</span>

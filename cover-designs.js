@@ -124,7 +124,7 @@ function coverDesignFace(preview, opt = {}) {
     ${art}${type}
     ${band ? `<div class="cover-band" aria-hidden="true" style="--band:${band}"></div>` : ""}
     ${ribbon && !preview ? `<span class="cv-ribbon" aria-hidden="true" style="--ribbon:${ribbon}"></span>` : ""}
-    ${preview ? "" : `<button class="cover-open" data-flip="1" aria-label="Open the journal"></button><span class="cv-hint" aria-hidden="true">Open the journal</span><a class="cover-custom" href="#edit/cover">Change the cover</a>`}
+    ${preview ? "" : `<button class="cover-open" data-today="1" aria-label="Open today's page"></button><span class="cv-hint" aria-hidden="true">Open today</span><a class="cover-custom" href="#edit/cover">Change the cover</a>`}
   </div>`;
 }
 
