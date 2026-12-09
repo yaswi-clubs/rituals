@@ -238,7 +238,10 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .de-shift{display:flex; align-items:center; gap:4px}
 .de-nudge{min-width:42px; min-height:36px; border:1px solid var(--rule); background:transparent; color:var(--ink); border-radius:10px; font:inherit; font-size:14px}
 .de-rows{list-style:none; padding:0; margin:6px 0 0}
-.de-row{display:grid; grid-template-columns:44px 6.6em 1fr 32px; align-items:center; column-gap:8px; row-gap:2px; padding:8px 0; border-bottom:1px solid var(--divider)}
+.de-row{display:grid; grid-template-columns:44px 7.6em 1fr 32px; align-items:center; column-gap:8px; row-gap:2px; padding:4px 0; border-bottom:1px solid var(--divider)}
+.de-name{min-width:0; min-height:44px; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:16px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.de-row.is-off .de-name{opacity:.45; text-decoration:line-through; text-decoration-color:var(--ink-soft)}
+.de-more{grid-column:2 / 5; display:grid; gap:2px; padding:0 0 8px}
 .de-row.is-off .de-cue,.de-row.is-off .de-time,.de-row.is-off .de-actline{opacity:.4}
 .de-time{font-size:15px; min-width:0}
 .de-cue{color:var(--pencil); min-width:0}
@@ -252,7 +255,8 @@ textarea.box{width:100%; min-height:110px; border:1.5px dashed var(--rule); back
 .de-add{margin:8px 0 0 50px}
 .de-foot{margin-top:16px; display:flex; flex-direction:column; gap:10px}
 .de-plan{display:flex; gap:8px; align-items:end} .de-plan input{flex:1}
-@media (max-width:480px){ .de-row{grid-template-columns:44px 6.4em 1fr 28px; column-gap:6px} .de-time{font-size:14px} }
+@media (max-width:480px){ .de-row{grid-template-columns:44px 7.2em 1fr 28px; column-gap:6px} .de-time{font-size:14px} }
+.de-time::-webkit-calendar-picker-indicator{display:none}
 .sketch-box{min-height:220px; border:1px solid var(--divider); border-radius:10px; padding:10px 12px}
 .ps-jset{display:grid; grid-template-columns:1fr auto; grid-template-rows:auto auto; column-gap:10px; align-items:center; min-height:52px; padding:6px 2px; color:var(--ink); text-decoration:none}
 .ps-jset-t{font-weight:700; font-size:16px} .ps-jset .small{grid-column:1} .ps-jset-go{grid-row:1 / span 2; grid-column:2; font-size:24px; color:var(--pencil)}
@@ -1048,6 +1052,25 @@ body.drawing .leaf-settings{display:none}
 .foldline{display:flex; align-items:baseline; gap:10px; width:100%; min-height:44px; margin:0 0 6px; padding:8px 0 8px 92px; border:0; background:none; text-align:left; font-size:15.5px; color:var(--ink-soft)}
 .foldline .foldmore{font-size:14px; color:var(--pencil); text-decoration:underline dotted; text-underline-offset:3px}
 @media (max-width:420px){ .foldline{padding-left:48px} }
+
+/* rituals that are cues (no tick) and the one-time chooser */
+.row.anchor .anchor-mark{display:flex; align-items:center; justify-content:center; width:44px; height:44px}
+.row.anchor .anchor-mark::before{content:""; width:12px; border-top:1.5px solid var(--pencil); border-radius:2px; transform:rotate(-4deg)}
+.row.anchor .intent .what{color:var(--ink-soft); font-size:16px}
+.row.anchor .anchor-say{margin:2px 0 8px 0}
+.trackcard{margin:10px 0 6px; padding:12px 14px; border:1.5px dashed var(--rule); border-radius:14px 11px 15px 12px}
+.trackcard p{margin:0 0 4px; font-size:15px; line-height:1.4}
+.trackpick{margin:8px 0 12px}
+.trackpick .tape{font-size:18px}
+.tp-h{font-size:15px; margin:14px 0 2px; color:var(--pencil); font-weight:600}
+.tp-list{list-style:none; margin:0; padding:0}
+.tp-item{display:grid; grid-template-columns:44px 52px 1fr; align-items:center; width:100%; min-height:46px; padding:0; border:0; background:none; color:var(--ink); font:inherit; text-align:left}
+.tp-item .bullet{height:44px; display:flex; align-items:center; justify-content:center}
+.tp-item[aria-pressed="true"] .bullet .tk{stroke-dashoffset:0; opacity:1}
+.tp-item[aria-pressed="true"] .tp-n{font-weight:600}
+.tp-t{color:var(--ink-soft); font-size:14.5px; font-variant-numeric:tabular-nums}
+.tp-n{font-size:16.5px}
+.tp-actions{position:sticky; bottom:calc(var(--tabbar) + 8px); background:var(--paper); padding:10px 0}
 </style>
 </head>
 <body>

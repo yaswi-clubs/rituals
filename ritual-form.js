@@ -68,7 +68,7 @@ const rfPrevHTML = d => {
 const rfCueHTML = d => rfCueChips(d).map(c => `<button type="button" class="stk-chip rf-chip" data-rf="cue" data-v="${esc(c)}">${esc(c)}</button>`).join("");
 const rfSuggHTML = d => rfSuggest(d).map(r => `<button type="button" class="stk-chip rf-chip rf-lib" data-rf="pick" data-v="${r.id}"><b>${esc(r.label)}</b> <span>${esc(r.action)}</span></button>`).join("");
 const rfName = d => (d.labelSet ? d.label : autoLabel(d.action)) || "";
-const rfMetaHTML = d => `Shows under ${d.section === "morning" ? "Morning" : "Evening"}${rfName(d) ? `, called “${esc(rfName(d))}” in the week grid` : ""}.`;
+const rfMetaHTML = d => `Shows under ${d.section === "morning" ? "Morning" : "Evening"}${rfName(d) ? `, called “${esc(rfName(d))}”` : ""}, ${d.track === false ? "as a cue with no tick" : "ticked each day"}.`;
 
 function rfRefresh() {
   const f = app.querySelector("form.rf"); if (!f || !ui.draft) return;
@@ -117,6 +117,10 @@ function editForm() {
       <div class="field"><span>Part of the day</span><div class="seg" role="group">
         <button type="button" data-rf="sec" data-v="morning" aria-pressed="${d.section === "morning"}">Morning</button>
         <button type="button" data-rf="sec" data-v="evening" aria-pressed="${d.section === "evening"}">Evening</button></div></div>
+      <div class="field"><span>Each day</span><div class="seg" role="group" aria-label="Tick it or keep it as a cue">
+        <button type="button" data-rf="track" data-v="on" aria-pressed="${d.track !== false}">Tick it</button>
+        <button type="button" data-rf="track" data-v="off" aria-pressed="${d.track === false}">Just a cue</button></div>
+        <small class="muted">Tick what you're still learning. Something already automatic can stay as a cue for the next ritual.</small></div>
       <label class="field"><span>Name in the week grid</span><input class="line" name="label" value="${esc(rfName(d))}" maxlength="24"></label></div>` : ""}
     ${ui.errors ? `<p class="err">${esc(ui.errors)}</p>` : ""}
     <div class="btns"><button class="btn" type="submit">Save</button>
@@ -151,6 +155,7 @@ document.addEventListener("click", e => {
     case "wkoff": d.weekendTime = ""; d.wkOpen = false; break;
     case "more": if (!d.more && !d.labelSet) d.label = autoLabel(d.action); d.more = !d.more; break;
     case "sec": d.section = v; d.secSet = true; break;
+    case "track": d.track = v === "off" ? false : undefined; break;
     default: return;
   }
   renderKeepScroll(); if (focus) rfFocus(focus);

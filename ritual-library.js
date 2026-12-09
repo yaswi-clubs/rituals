@@ -62,7 +62,7 @@ const RLIB = [
 const RLIB_BY_ID = Object.fromEntries(RLIB.map(r => [r.id, r]));
 
 const RPERSONAS = [
-  ["original", "Original", "The routine this journal came with.", "book", null],
+  ["original", "Starter", "A light start: three to learn, three cues to hang them on.", "book", null],
   ["parent", "Busy parent", "Calmer mornings and evenings around the school run.", "c-house", ["phonelater", "kidsbreakfast", "schoolbags", "tidy10", "layout", "checkin", "screens"]],
   ["office", "Office or hybrid", "A clear start, a real finish, and a commute that's yours.", "laptop", ["daylight", "commute", "top3", "deskstart", "workstop", "move", "screens"]],
   ["student", "Student", "School days that run smoothly, at any age.", "c-books", null, [
@@ -86,11 +86,11 @@ const alreadyYours = r => liveHabits().some(h => normAct(h.action) === normAct(r
 function originalIds() {
   return DEFAULT_HABITS.map(h => {
     const id = "o-" + h.id;
-    if (!RLIB_BY_ID[id]) RLIB_BY_ID[id] = { id, section: h.section, time: h.time, weekendTime: h.weekendTime || "", label: h.label, cue: h.cue, action: h.action, tiny: h.tiny || "", days: [...h.days], goals: [] };
+    if (!RLIB_BY_ID[id]) RLIB_BY_ID[id] = { id, section: h.section, time: h.time, weekendTime: h.weekendTime || "", label: h.label, cue: h.cue, action: h.action, tiny: h.tiny || "", days: [...h.days], goals: [], ...(h.track === false ? { track: false } : {}) };
     return id;
   });
 }
-const habitFrom = r => ({ id: uid(), section: r.section, label: r.label, cue: (r.cue || "").trim() || "At " + fmtTime(r.time), action: r.action.trim(), tiny: (r.tiny || "").trim() || tinyFor(r.action), time: r.time || "07:00", weekendTime: r.weekendTime || "", days: [...r.days].sort() });
+const habitFrom = r => ({ id: uid(), section: r.section, label: r.label, cue: (r.cue || "").trim() || "At " + fmtTime(r.time), action: r.action.trim(), tiny: (r.tiny || "").trim() || tinyFor(r.action), time: r.time || "07:00", weekendTime: r.weekendTime || "", days: [...r.days].sort(), ...(r.track === false ? { track: false } : {}) });
 // Use a new set of rituals from today. The old ones retire from today (a ritual added today just goes),
 // so past pages still show what you did. A version is kept first, and Undo puts everything back.
 function replaceRoutine(newOnes, msg) {
@@ -201,7 +201,7 @@ document.addEventListener("click", e => {
     case "replace-cancel": ui.rlib.ask = false; break;
     case "replace": {
       const picked = rlibItems().filter(r => ui.rlib.sel.has(r.id)).map(rlibVal).filter(r => r.action.trim() && r.days.length).map(habitFrom);
-      const name = ui.rlib.id === "original" ? "the original routine" : ((RPERSONAS.find(p => p.id === ui.rlib.id) || {}).name || "this routine");
+      const name = ui.rlib.id === "original" ? "the starter routine" : ((RPERSONAS.find(p => p.id === ui.rlib.id) || {}).name || "this routine");
       replaceRoutine(picked, `Now using ${name}: ${picked.length} rituals from today`);
       ui.rlib = null; window.scrollTo(0, 0); break;
     }

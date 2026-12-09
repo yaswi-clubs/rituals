@@ -125,11 +125,14 @@ function habitsFor(k, section){
   return list.sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
 }
 const doneState = (k,id) => (peekLog(k) && peekLog(k).done[id]) || null;
+/* A ritual you're still learning is ticked; one that's already automatic stays on the page as a cue, with no tick.
+   Existing rituals count as ticked until you choose. */
+const tracked = h => h.track !== false;
 /* never miss twice: scheduled yesterday, not done yesterday, scheduled today */
 function missedYesterday(k){
   const y = addDays(k,-1);
   if(y < S.startDate) return [];
-  return S.habits.filter(h => scheduledOn(h,y) && !doneState(y,h.id) && scheduledOn(h,k));
+  return S.habits.filter(h => tracked(h) && scheduledOn(h,y) && !doneState(y,h.id) && scheduledOn(h,k));
 }
 
 /* ---------- ui state ---------- */
@@ -202,6 +205,11 @@ function renderToday(){
     ${BATTERY}<span class="lbl">Low-battery day</span></button>${editingDay ? "" : dayToolsBar(k)}</div>
     ${L.low ? `<p class="lowsay">Tiny versions showing. Each one counts in full.</p>` : ""}`;
 
+  const tickedN = liveHabits().filter(tracked).length;
+  if(isToday && !editingDay && !ui.trackPick && tickedN > 3 && !S.settings.trackKeepAll)
+    h += `<div class="trackcard"><p>You're ticking ${tickedN} rituals a day. Ticking only the 2 or 3 you're still learning takes less effort; the rest stay on the page as cues.</p>
+      <div class="btns"><button class="btn" data-a="trackpick">Choose what to tick</button><button class="btn quiet" data-a="trackall">Keep ticking all</button></div></div>`;
+  if(isToday && ui.trackPick){ h += trackPicker(); h += tasksBlock(k, isToday); app.innerHTML = h; justTicked = null; return; }
   const tinyHint = L.low ? "" : ", and the tiny version is enough";
   if(missed.length && missed.length<=3){
     const names = missed.map(m=>m.label.toLowerCase());
@@ -223,6 +231,17 @@ function renderToday(){
   justTicked = null;
 }
 function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+function trackPicker(){
+  const sel = ui.trackSel || new Set(), rows = sec => liveHabits().filter(h=>h.section===sec).sort((a,b)=>mins(a.time)-mins(b.time));
+  const group = (sec, title) => { const r = rows(sec); return r.length ? `<h3 class="tp-h">${title}</h3><ul class="tp-list">${r.map(h=>`<li><button class="tp-item" data-a="tracktoggle" data-id="${h.id}" aria-pressed="${sel.has(h.id)}">
+      <span class="bullet tick-${tickShape()}" aria-hidden="true">${tickSVG("tp"+h.id)}</span><span class="tp-t">${esc(fmtTime(h.time))}</span><span class="tp-n">${esc(h.label)}</span></button></li>`).join("")}</ul>` : ""; };
+  return `<section class="trackpick" aria-label="Choose what to tick">
+    <h2 class="tape morning">What are you still learning?</h2>
+    <p class="small muted">Pick 2 or 3. The others stay on your page as cues, in the same order, with nothing to tick. You can change any of them later.</p>
+    ${group("morning","Morning")}${group("evening","Evening")}
+    <div class="btns tp-actions"><button class="btn" data-a="tracksave" ${sel.size?"":"disabled"}>${sel.size ? `Tick ${sel.size === 1 ? "this one" : "these " + sel.size}` : "Pick at least one"}</button><button class="btn quiet" data-a="trackcancel">Cancel</button></div>
+  </section>`;
+}
 /* Rows are short entries, like rapid logging. The full "after…, I…" sentence shows where it does its work:
    on the ritual that's up next, on a ritual still being learned (its first two weeks), and when you tap a row. */
 const fullRows = () => S.settings.rows === "full";
@@ -231,7 +250,7 @@ const learning = (x,k) => !!x.since && k >= x.since && k < addDays(x.since, 14);
 function nextUpId(k){
   if(k!==todayKey()) return null;
   const L = peekLog(k) || {done:{}}, n = nowMins();
-  const open = [...habitsFor(k,"morning"), ...habitsFor(k,"evening")].filter(x=>!L.done[x.id]).sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
+  const open = [...habitsFor(k,"morning"), ...habitsFor(k,"evening")].filter(x=>tracked(x) && !L.done[x.id]).sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
   const x = open.find(x=>mins(timeOn(x,k)) >= n-30); return x ? x.id : null;
 }
 const inkOnDay = (k, ids) => ((S.ink||{})["day:"+k] || []).some(st=>st.a && ids.includes(st.a));
@@ -245,18 +264,32 @@ function isFolded(k, part, ids, busy){
   return auto && !inkOnDay(k, ids);
 }
 function section(sec, title, k, L, missed, future){
-  const list = habitsFor(k, sec), done = list.filter(x=>L.done[x.id]).length;
-  const subs = [isWeekend(k) && sec==="morning" ? "weekend times" : "", !future && done ? `${done} of ${list.length}` : ""].filter(Boolean).join(", ");
+  const list = habitsFor(k, sec), ticks = list.filter(tracked), done = ticks.filter(x=>L.done[x.id]).length;
+  const subs = [isWeekend(k) && sec==="morning" ? "weekend times" : "", !future && done ? `${done} of ${ticks.length}` : ""].filter(Boolean).join(", ");
   let h = `<div class="sechead" data-anc="s:${sec}"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${subs?`<span class="tape-sub">${subs}</span>`:""}</h2>${DOODLE[sec]}</div>`;
   const busy = list.some(x=>ui.open===x.id || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id)) || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id==="new:"+sec);
   if(list.length && isFolded(k, sec, list.map(x=>"h:"+x.id), busy)){
-    const say = done ? `${done} of ${list.length} done` : `${list.length} ${list.length===1?"ritual":"rituals"}, from ${fmtTime(timeOn(list[0],k))}`;
+    const say = done ? `${done} of ${ticks.length} done` : `${list.length} ${list.length===1?"ritual":"rituals"}, from ${fmtTime(timeOn(list[0],k))}`;
     return h + `<button class="foldline" data-a="fold" data-v="${sec}" aria-expanded="false">${esc(say)}<span class="foldmore">show</span></button>`;
   }
   h += `<ul class="rows">`;
   const nextId = nextUpId(k), full = fullRows();
   if(!list.length) h += `<li class="empty">Nothing set for this day.</li>`;
   for(const x of list){
+    if(!tracked(x)){                     // a cue: the anchor the next ritual hangs off; nothing to tick
+      const editingA = ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id;
+      h += `<li class="row anchor${full?"":" short"}" data-anc="h:${x.id}">
+        <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
+        <span class="anchor-mark" aria-hidden="true"></span>
+        <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}" aria-label="${esc(x.label)}, a cue, not ticked">
+          ${full ? `<span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(x.action)}.</span>` : `<span class="what">${esc(x.label)}</span>`}
+          ${x.changed||x.extra?` <span class="daytag">${x.extra?"just this day":"changed for this day"}</span>`:""}
+          ${!full && ui.open===x.id ? `<span class="say"><span class="cue">${esc(x.cue)},</span> I ${esc(x.action)}.</span>` : ""}
+        </button>
+        ${editingA ? dayForm(x,k) : ui.open===x.id ? rowMore(x,null,false,true,k) + `<p class="small muted anchor-say">A cue: it's already part of your day, so there's nothing to tick. <button class="linkbtn" data-a="trackon" data-id="${x.id}">Tick it each day</button></p>` : ""}
+      </li>`;
+      continue;
+    }
     const d = L.done[x.id] || null;
     const showTiny = L.low && x.tiny;
     const action = showTiny ? x.tiny : x.action;
@@ -383,7 +416,7 @@ function renderWeek(){
     <span></span></header>`;
   h += `<table class="grid"><thead><tr><th class="label"><span class="sr">Ritual</span></th>${days.map((d,i)=>`<th class="${d===today?"today":""}" scope="col">${d===today?MINIRING:""}<span aria-hidden="true">${DAYLETTER[i+1]}</span><span class="sr">${DAYSHORT[i+1]}</span></th>`).join("")}</tr></thead><tbody>`;
   for(const [sec,title] of [["morning","Morning"],["evening","Evening"]]){
-    const hs = S.habits.filter(x=>x.section===sec && days.some(d=>appliesOn(x,d)) ).sort((a,b)=>mins(a.time)-mins(b.time));
+    const hs = S.habits.filter(x=>tracked(x) && x.section===sec && days.some(d=>appliesOn(x,d)) ).sort((a,b)=>mins(a.time)-mins(b.time));
     if(!hs.length) continue;
     h += `<tr class="sect"><td colspan="8">${title}</td></tr>`;
     for(const x of hs){
@@ -531,6 +564,13 @@ document.addEventListener("click", e=>{
     case "tickas": setTick(id, v||null); break;
     case "openrow": ui.open = ui.open===id?null:id; ui.dayEdit=null; break;
     case "fold": ui.fold = ui.fold || {}; ui.fold[ui.day+":"+v] = false; break;
+    case "trackon": case "trackoff": { const h0 = S.habits.find(h=>h.id===id); if(!h0) break; if(a==="trackon") delete h0.track; else h0.track = false; save(); ui.open=null; toast(a==="trackon" ? `“${h0.label}” is ticked each day again` : `“${h0.label}” is now a cue: no tick`); break; }
+    case "trackpick": ui.trackPick = true; ui.trackSel = new Set(); break;
+    case "trackall": S.settings.trackKeepAll = 1; save(); break;
+    case "tracktoggle": { const sel = ui.trackSel || new Set(); sel.has(id) ? sel.delete(id) : sel.add(id); ui.trackSel = sel; break; }
+    case "trackcancel": ui.trackPick = false; break;
+    case "tracksave": { const sel = ui.trackSel || new Set(); for(const h0 of liveHabits()){ if(sel.has(h0.id)) delete h0.track; else h0.track = false; }
+      ui.trackPick = false; save(); toast(`Ticking ${sel.size}. The rest stay on the page as cues.`); break; }
     case "rowstyle": S.settings.rows = v==="full" ? "full" : "short"; save(); renderKeepScroll(); return;
     case "dayedit": ui.dayEdit = {k:ui.day, id}; ui.errors=null; break;
     case "dayadd": ui.dayEdit = {k:ui.day, id:"new:"+v}; ui.open=null; ui.errors=null; break;
@@ -636,9 +676,9 @@ document.addEventListener("submit", e=>{
     if(!d.labelSet || !d.label) d.label = autoLabel(d.action) || d.action.split(" ").slice(0,3).join(" ");
     if(!d.cue) d.cue = "At "+fmtTime(d.time);
     if(!d.tiny) d.tiny = tinyFor(d.action);
-    const clean = {id:d.id, section:d.section, label:d.label, cue:d.cue, action:d.action, tiny:d.tiny, time:d.time, weekendTime:d.weekendTime, days:[...d.days].sort((a,b)=>a-b)};
+    const clean = {id:d.id, section:d.section, label:d.label, cue:d.cue, action:d.action, tiny:d.tiny, time:d.time, weekendTime:d.weekendTime, days:[...d.days].sort((a,b)=>a-b), track: d.track === false ? false : undefined};
     const i = S.habits.findIndex(h=>h.id===d.id);
-    if(i>=0) S.habits[i]={...S.habits[i], ...clean}; else S.habits.push({...clean, since: todayKey()});   // keep its start date; a new one starts today
+    if(i>=0){ S.habits[i]={...S.habits[i], ...clean}; if(clean.track===undefined) delete S.habits[i].track; } else { const n={...clean, since: todayKey()}; if(n.track===undefined) delete n.track; S.habits.push(n); }   // keep its start date; a new one starts today
     save(); ui.errors=null;
     if(next){
       const later = t => { if(!t) return ""; const m=Math.min(mins(t)+15, 23*60+45); return pad(Math.floor(m/60))+":"+pad(m%60); };
