@@ -62,7 +62,7 @@ const RLIB = [
 const RLIB_BY_ID = Object.fromEntries(RLIB.map(r => [r.id, r]));
 
 const RPERSONAS = [
-  ["original", "Starter", "A light start: three to learn, three cues to hang them on.", "book", null],
+  ["original", "Starter", "A light start: three habits to build, each straight after something you already do.", "book", null],
   ["parent", "Busy parent", "Calmer mornings and evenings around the school run.", "c-house", ["phonelater", "kidsbreakfast", "schoolbags", "tidy10", "layout", "checkin", "screens"]],
   ["office", "Office or hybrid", "A clear start, a real finish, and a commute that's yours.", "laptop", ["daylight", "commute", "top3", "deskstart", "workstop", "move", "screens"]],
   ["student", "Student", "School days that run smoothly, at any age.", "c-books", null, [

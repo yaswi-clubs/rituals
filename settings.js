@@ -10,7 +10,7 @@ const SET_SECTIONS = [
   { id: "cover", title: "Cover and title page", icon: "book", desc: "The outside of the journal and its first page" },
   { id: "rituals", title: "Rituals", icon: "c-sun", desc: "Your morning and evening routine" },
   { id: "daily", title: "Day page and reminder", icon: "pencil", desc: "Ticks, how rituals show, a daily reminder, Apple Pencil" },
-  { id: "data", title: "Versions and backup", icon: "c-clip", desc: "Copies kept on this device, backups to keep elsewhere, and recently deleted pages" },
+  { id: "data", title: "Backups", icon: "c-clip", desc: "Backups to keep elsewhere, automatic copies, and recently deleted pages" },
 ];
 const PRESETS = [
   { id: "classic", name: "Classic", look: { palette: "classic", paper: "cool", pattern: "dots", ink: "navy", font: "shantell", size: "m" } },
@@ -47,11 +47,11 @@ function settingsHome() {
     appearance: `${optName("palette", L.palette)}, ${optName("paper", L.paper).toLowerCase()}, ${optName("pattern", L.pattern).toLowerCase()}`,
     cover: `"${C.title || "Rituals"}", ${C.colour} ${C.texture}`,
     rituals: `${morning + evening} rituals: ${morning} morning, ${evening} evening`,
-    data: `${snaps.length} ${snaps.length === 1 ? "version" : "versions"} kept. ${backupLine()}`,
+    data: `${snaps.length} automatic ${snaps.length === 1 ? "copy" : "copies"}. ${backupLine()}`,
     daily: `${tickShape() === "box" ? "Boxes" : "Circles"}, ${S.settings.rows === "full" ? "full sentences" : "short names"}${S.settings.remindAt ? `, reminder at ${fmtTime(S.settings.remindAt)}` : ", no reminder yet"}`,
   };
   let h = `<h1>Settings</h1>`;
-  if (loadProblem) h += `<a class="set-alert" href="#edit/data"><strong>${esc(loadProblem)}.</strong> The old data was set aside, not lost. Open Versions and backup to restore it.</a>`;
+  if (loadProblem) h += `<a class="set-alert" href="#edit/data"><strong>${esc(loadProblem)}.</strong> The old data was set aside, not lost. Open Backups to restore it.</a>`;
   const age = backupAge();
   if (age === null || age > 7) h += `<div class="set-alert soft"><p>Everything lives only on this device. ${age === null ? "You haven't downloaded a backup yet." : `Your last backup was ${age} days ago.`}</p>
       <button class="btn" data-a="download">Download a backup</button></div>`;
@@ -163,7 +163,7 @@ function coverScreen() {
 function ritualsScreen() {
   if (ui.rlib && ui.rlib.view) return ritualLibraryView();     // ready-made routines and ideas open as their own view
   const live = liveHabits();
-  let h = `<h1>Rituals</h1><p class="muted">${live.length ? "Tap a ritual to change its words, time, tiny version or days. Times sort themselves." : "No rituals yet. Start from a ready-made routine, or add your own below."}</p>
+  let h = `<h1>Rituals</h1><p class="muted">${live.length ? "Tap a ritual to change it. They sort by time." : "No rituals yet. Start from a ready-made routine, or add your own below."}</p>
     <div class="rs-actions">
       <button class="btn" data-rl="view" data-v="person">Start from a ready-made routine</button>
       <button class="btn quiet" data-rl="view" data-v="goal">Ideas to add</button>
@@ -193,20 +193,20 @@ const REASON = { "before replace": "Before changing routine", "before clear": "B
 function versionRow(x, hidden) {
   const ask = ui.verAsk && ui.verAsk.at === x.at ? ui.verAsk.what : null;
   const label = `<span class="ver-txt"><span>${esc(fmtAt(x.at))}</span><span class="small muted">${esc(REASON[x.reason] || x.reason)}, ${esc(summarise(x.data))}</span></span>`;
-  if (ask === "restore") return `<li class="ver is-asking">${label}<div class="confirm"><p>Replace the journal on this device with this version? A copy of what's here now is kept first.</p>
+  if (ask === "restore") return `<li class="ver is-asking">${label}<div class="confirm"><p>Go back to this copy? What's here now is saved first, so you can undo it.</p>
       <div class="btns"><button class="btn" data-ver="restore" data-v="${esc(x.at)}">Restore</button><button class="btn quiet" data-ver="cancel">Keep current</button></div></div></li>`;
-  if (ask === "delete") return `<li class="ver is-asking">${label}<div class="confirm"><p>Delete this version? This can't be undone.</p>
-      <div class="btns"><button class="btn danger" data-ver="delete" data-v="${esc(x.at)}">Delete version</button><button class="btn quiet" data-ver="cancel">Keep it</button></div></div></li>`;
+  if (ask === "delete") return `<li class="ver is-asking">${label}<div class="confirm"><p>Delete this copy? This can't be undone.</p>
+      <div class="btns"><button class="btn danger" data-ver="delete" data-v="${esc(x.at)}">Delete copy</button><button class="btn quiet" data-ver="cancel">Keep it</button></div></div></li>`;
   return `<li class="ver">${label}<span class="ver-acts">
-      <button class="linkbtn" data-ver="ask-restore" data-v="${esc(x.at)}">restore</button>
-      <button class="linkbtn" data-ver="${hidden ? "unhide" : "hide"}" data-v="${esc(x.at)}">${hidden ? "show" : "hide"}</button>
-      <button class="linkbtn ver-del" data-ver="ask-delete" data-v="${esc(x.at)}" aria-label="Delete the version from ${esc(fmtAt(x.at))}">delete</button></span></li>`;
+      <button class="linkbtn" data-ver="ask-restore" data-v="${esc(x.at)}">go back to this</button>
+      ${hidden ? `<button class="linkbtn" data-ver="unhide" data-v="${esc(x.at)}">show</button>` : ""}
+      <button class="linkbtn ver-del" data-ver="ask-delete" data-v="${esc(x.at)}" aria-label="Delete the copy from ${esc(fmtAt(x.at))}">delete</button></span></li>`;
 }
 function dataScreen() {
   const all = getSnaps().slice().reverse(), shown = all.filter(x => !x.hidden), hidden = all.filter(x => x.hidden);
   const keep = S.settings.keepVersions || 6, limit = ui.verAll ? shown.length : 3, aside = setAsideList().reverse();
-  let h = `<h1>Versions and backup</h1>`;
-  h += `<div class="set-card"><h3 class="set-h first">Backup</h3>
+  let h = `<h1>Backups</h1>`;
+  h += `<div class="set-card"><h3 class="set-h first">Keep a copy somewhere safe</h3>
     <p class="muted small">A backup is a file you keep somewhere else, like your email or cloud drive. It's the only copy that survives if this browser's data is cleared. ${esc(backupLine())}.</p>
     <div class="btns"><button class="btn" data-a="download">Download a backup</button><button class="btn quiet" data-a="copy">Copy as text</button><button class="btn quiet" data-a="restoreopen" aria-expanded="${!!ui.restore}">Restore from a backup</button></div>`;
   if (ui.restore) h += `<div class="confirm"><label class="field"><span>Choose a backup file, or paste one</span>
@@ -216,18 +216,18 @@ function dataScreen() {
       <p class="small">Restoring replaces everything on this device. A version of what's here now is kept first.</p>
       <div class="btns"><button class="btn" data-a="restoredo">Replace with backup</button><button class="btn quiet" data-a="restorecancel">Cancel</button></div></div>`;
   h += `</div>`;
-  h += `<div class="set-card"><h3 class="set-h first">Versions on this device</h3>
-    <p class="muted small">A copy is kept the first time you open the journal each day, and before anything is erased, reset, restored or deleted. Older ones are removed automatically.</p>
-    <div class="field"><span>Keep</span><div class="seg" role="group" aria-label="How many versions to keep">${[3, 6, 10].map(n => `<button data-ver="keep" data-v="${n}" aria-pressed="${keep === n}">${n} versions</button>`).join("")}</div></div>`;
-  h += shown.length ? `<ul class="vers">${shown.slice(0, limit).map(x => versionRow(x, false)).join("")}</ul>` : `<p class="small faint">No versions showing.</p>`;
+  h += `<div class="set-card"><h3 class="set-h first">Automatic copies on this phone</h3>
+    <p class="muted small">The journal saves a copy of itself once a day, and before anything is erased or restored, so you can go back. The oldest copies are dropped as new ones arrive.</p>
+    <div class="field"><span>Keep</span><div class="seg" role="group" aria-label="How many copies to keep">${[3, 6, 10].map(n => `<button data-ver="keep" data-v="${n}" aria-pressed="${keep === n}">${n} copies</button>`).join("")}</div></div>`;
+  h += shown.length ? `<ul class="vers">${shown.slice(0, limit).map(x => versionRow(x, false)).join("")}</ul>` : `<p class="small faint">No copies yet.</p>`;
   if (shown.length > 3) h += `<p><button class="linkbtn" data-ver="all">${ui.verAll ? "Show fewer" : `Show all ${shown.length}`}</button></p>`;
   if (hidden.length) h += `<details class="ver-hidden" ${ui.verHiddenOpen ? "open" : ""}><summary data-ver="hidden-toggle">Hidden (${hidden.length})</summary><ul class="vers">${hidden.map(x => versionRow(x, true)).join("")}</ul></details>`;
-  if (all.length > 1) h += ui.verAsk && ui.verAsk.what === "prune" ? `<div class="confirm"><p>Delete every version except the newest? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="prune">Delete ${all.length - 1}</button><button class="btn quiet" data-ver="cancel">Keep them</button></div></div>`
+  if (all.length > 1) h += ui.verAsk && ui.verAsk.what === "prune" ? `<div class="confirm"><p>Delete every copy except the newest? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="prune">Delete ${all.length - 1}</button><button class="btn quiet" data-ver="cancel">Keep them</button></div></div>`
     : `<p><button class="btn quiet" data-ver="ask-prune">Delete all but the newest</button></p>`;
   h += `</div>`;
   const bin = purgeBin(), kb = Math.max(1, Math.round(binBytes() / 1024)), days = binDays();
   h += `<div class="set-card" id="set-bin"><h3 class="set-h first">Recently deleted</h3>
-    <p class="muted small">Deleted pages wait here with their stickers and drawings, then clear themselves. They aren't copied into versions or backups, so they don't take extra room. ${bin.length ? `${bin.length} ${bin.length === 1 ? "page" : "pages"}, about ${kb} KB.` : "Empty."}</p>
+    <p class="muted small">Deleted pages wait here with their stickers and drawings, then clear themselves. They aren't included in copies or backups. ${bin.length ? `${bin.length} ${bin.length === 1 ? "page" : "pages"}, about ${kb} KB.` : "Empty."}</p>
     <div class="field"><span>Keep deleted pages for</span><div class="seg" role="group" aria-label="How long to keep deleted pages">${[7, 30, 90].map(n => `<button data-bin="days" data-v="${n}" aria-pressed="${days === n}">${n} days</button>`).join("")}</div></div>
     ${binList("settings")}</div>`;
   if (aside.length) h += `<div class="set-card"><h3 class="set-h first">Couldn't be loaded</h3><p class="muted small">Saved data that failed to load, kept untouched in case it can be recovered.</p>
@@ -235,10 +235,10 @@ function dataScreen() {
       const ask = ui.verAsk && ui.verAsk.at === k;
       return `<li class="ver ${ask ? "is-asking" : ""}"><span class="ver-txt"><span>${esc(fmtAt(k.slice(ASIDE_PREFIX.length)))}</span><span class="small muted">${esc(summarise(raw))}</span></span>
         ${ask ? `<div class="confirm"><p>Delete this set-aside copy? This can't be undone.</p><div class="btns"><button class="btn danger" data-ver="aside-delete" data-v="${esc(k)}">Delete</button><button class="btn quiet" data-ver="cancel">Keep it</button></div></div>`
-          : `<span class="ver-acts"><button class="linkbtn" data-a="asidedo" data-v="${esc(k)}">restore</button><button class="linkbtn ver-del" data-ver="ask-aside" data-v="${esc(k)}">delete</button></span>`}</li>`; }).join("")}</ul></div>`;
+          : `<span class="ver-acts"><button class="linkbtn" data-a="asidedo" data-v="${esc(k)}">go back to this</button><button class="linkbtn ver-del" data-ver="ask-aside" data-v="${esc(k)}">delete</button></span>`}</li>`; }).join("")}</ul></div>`;
   h += `<div class="set-card danger-zone"><h3 class="set-h first">Start again</h3>`;
   h += ui.eraseAsk ? `<div class="confirm"><p>Erase everything on this device: rituals, ticks, tasks, pages, stickers and drawings? A version is kept first, so you can restore it from the list above.</p><div class="btns"><button class="btn danger" data-a="erasedo">Erase everything</button><button class="btn quiet" data-a="erasecancel">Keep it</button></div></div>`
-    : `<p class="muted small">Clears the journal on this device. Versions and backups are kept.</p><p><button class="btn quiet danger" data-a="eraseask">Erase everything</button></p>`;
+    : `<p class="muted small">Clears the journal on this device. Copies and backups are kept.</p><p><button class="btn quiet danger" data-a="eraseask">Erase everything</button></p>`;
   return h + `</div>`;
 }
 
@@ -258,7 +258,7 @@ document.addEventListener("click", e => {
     case "delete": putSnaps(list.filter(s => s.at !== v)); ui.verAsk = null; toast("Version deleted"); break;
     case "hide": if (x) { x.hidden = true; putSnaps(list); toast("Hidden. Find it under Hidden."); } break;
     case "unhide": if (x) { delete x.hidden; putSnaps(list); } break;
-    case "prune": putSnaps(list.slice(-1)); ui.verAsk = null; ui.verAll = false; toast("Older versions deleted"); break;
+    case "prune": putSnaps(list.slice(-1)); ui.verAsk = null; ui.verAll = false; toast("Older copies deleted"); break;
     case "keep": { const n = +v; S.settings.keepVersions = n; save(); const l = getSnaps(); while (l.length > n) l.shift(); putSnaps(l); break; }
     case "all": ui.verAll = !ui.verAll; break;
     case "hidden-toggle": ui.verHiddenOpen = !ui.verHiddenOpen; break;

@@ -130,7 +130,7 @@ function habitsFor(k, section){
   return list.sort((a,b)=>mins(timeOn(a,k))-mins(timeOn(b,k)));
 }
 const doneState = (k,id) => (peekLog(k) && peekLog(k).done[id]) || null;
-/* A ritual you're still learning is ticked; one that's already automatic stays on the page as a cue, with no tick.
+/* Habits you're building get a tick box; things that happen anyway (track:false) show as plain lines, with no tick.
    Existing rituals count as ticked until you choose. */
 const tracked = h => h.track !== false;
 /* never miss twice: scheduled yesterday, not done yesterday, scheduled today */
@@ -206,33 +206,32 @@ function renderToday(){
   if(!storageOK) h += `<p class="err">This browser isn't letting the page save. Ticks will be lost when you close it.</p>`;
 
   const editingDay = ui.dayDraft && ui.dayDraft.k===k;
-  h += `<div class="daybar"><button class="switchrow compact" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""} aria-label="Low-battery day: swap in the tiny versions">
+  h += `<div class="daybar"><button class="switchrow compact" role="switch" aria-checked="${L.low?"true":"false"}" data-a="low" ${future?"disabled":""} aria-label="Low-battery day: show the tiny versions">
     ${BATTERY}<span class="lbl">Low-battery day</span></button>${editingDay ? "" : dayToolsBar(k)}</div>
-    ${L.low ? `<p class="lowsay">Tiny versions showing. Each one counts in full.</p>` : ""}`;
+    ${L.low ? `<p class="lowsay">Taking it easy: the tiny versions are showing, and each one counts.</p>` : ""}`;
 
   if(!editingDay) h += captureLine(k);
-  if(isToday && !editingDay){
-    const age = S.settings.lastBackup ? Math.floor((Date.now()-new Date(S.settings.lastBackup))/864e5) : null, used = S.startDate <= addDays(k,-7);
-    if(used && (age===null || age>7) && !(S.settings.backupSnooze && S.settings.backupSnooze > k))
-      h += `<p class="backup-line">Your journal lives only on this device. <button class="linkbtn" data-a="download">Back it up</button> <button class="linkbtn faint" data-a="backupsnooze">not now</button></p>`;
-  }
-  if(isToday && isoDow(k)===7 && !editingDay) h += `<p class="nudge-line"><a class="linkbtn" href="#week">Your week in a minute</a>: what held, what needs a smaller version.</p>`;
-  const tickedN = liveHabits().filter(tracked).length;
-  if(isToday && !editingDay && !ui.trackPick && tickedN > 3 && !S.settings.trackKeepAll)
-    h += `<div class="trackcard"><p>You're ticking ${tickedN} rituals a day. Ticking only the 2 or 3 you're still learning takes less effort; the rest stay on the page as cues.</p>
-      <div class="btns"><button class="btn" data-a="trackpick">Choose what to tick</button><button class="btn quiet" data-a="trackall">Keep ticking all</button></div></div>`;
-  if(isToday && ui.trackPick){ h += trackPicker(); h += tasksBlock(k, isToday); app.innerHTML = h; justTicked = null; return; }
-  const tinyHint = L.low ? "" : ", and the tiny version is enough";
+  if(isToday && ui.trackPick && !editingDay){ h += trackPicker(); h += tasksBlock(k, isToday); app.innerHTML = h; justTicked = null; return; }
+  // One message at a time above the rituals, the most useful first; the rest wait their turn.
+  let note = "";
   const away = awayDays(k), anyToday = Object.keys(L.done||{}).length > 0;
-  if(away >= 2 && !anyToday && !(S.settings.freshDone === k)){
+  const tickedN = liveHabits().filter(tracked).length;
+  const age = S.settings.lastBackup ? Math.floor((Date.now()-new Date(S.settings.lastBackup))/864e5) : null;
+  if(!isToday || editingDay) note = "";
+  else if(away >= 2 && !anyToday && S.settings.freshDone !== k){
     const old = S.tasks.filter(t=>t.date<k && t.status==="open").length;
-    h += `<div class="fresh"><p class="fresh-h">A fresh page.</p><p>Nothing to catch up on. Start with whatever is next${L.low?"":", and the tiny version counts in full"}.</p>
-      <div class="btns">${L.low?"":`<button class="btn" data-a="freshlow">Make today a low-battery day</button>`}${old?`<button class="btn quiet" data-a="freshtasks">Let go of ${old} old ${old===1?"task":"tasks"}</button>`:""}<button class="linkbtn" data-a="freshok">OK</button></div></div>`;
-  } else if(missed.length){
-    const names = missed.map(m=>m.label.toLowerCase());
-    const list = missed.length<=3 ? (names.length===1?names[0]:names.slice(0,-1).join(", ")+" and "+names[names.length-1]) : "a few";
-    h += `<p class="nudge-line">${esc(cap(list))} slipped yesterday. Today is the one that counts${tinyHint}.</p>`;
+    note = `<div class="fresh"><p class="fresh-h">Welcome back.</p><p>No catching up needed. Just start with what's next${L.low?"":", even a tiny version counts"}.</p>
+      <div class="btns">${L.low?"":`<button class="btn" data-a="freshlow">Take it easy today</button>`}${old?`<button class="btn quiet" data-a="freshtasks">Clear ${old} old ${old===1?"task":"tasks"}</button>`:""}<button class="linkbtn" data-a="freshok">OK</button></div></div>`;
   }
+  else if(tickedN > 3 && !S.settings.trackKeepAll)
+    note = `<div class="trackcard"><p class="tc-h">Does everything need a tick box?</p><p>Some things happen anyway, like waking up or eating dinner. Give tick boxes only to the few habits you're building, and keep the rest as plain lines.</p>
+      <div class="btns"><button class="btn" data-a="trackpick">Choose which get a tick box</button><button class="btn quiet" data-a="trackall">Keep them all</button></div></div>`;
+  else if(missed.length)
+    note = `<p class="nudge-line">Yesterday didn't go to plan. That's fine: today is a fresh go${L.low?"":", and a tiny version still counts"}.</p>`;
+  else if(isoDow(k)===7)
+    note = `<p class="nudge-line"><a class="linkbtn" href="#week">See how your week went</a></p>`;
+  h += note;
+  const backupDue = isToday && !editingDay && S.startDate <= addDays(k,-7) && (age===null || age>7) && !(S.settings.backupSnooze && S.settings.backupSnooze > k);
   const markRows = missed.length<=3;
 
   if(editingDay) h += dayEditor(k);
@@ -242,6 +241,7 @@ function renderToday(){
   }
   h += tasksBlock(k, isToday);
   h += closeBlock(k, L, future);
+  if(backupDue) h += `<p class="backup-line">Your journal is only saved on this phone. <button class="linkbtn" data-a="download">Save a backup copy</button> <button class="linkbtn faint" data-a="backupsnooze">not now</button></p>`;
   app.innerHTML = h;
   justTicked = null;
 }
@@ -249,10 +249,10 @@ function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 /* Rapid logging, as in a paper bullet journal: • a task, – a note. Start with "-" to make a note. */
 function captureLine(k){
   const note = ui.capKind === "note";
-  return `<form class="capture" data-a="capture" role="search" aria-label="Rapid log">
+  return `<form class="capture" data-a="capture" aria-label="Add to today">
     <button type="button" class="capkind" data-a="capkind" aria-label="${note?"Writing a note. Tap to write a task":"Writing a task. Tap to write a note"}">${note?"–":"•"}</button>
     <label class="sr" for="capture">${note?"Add a note":"Add a task"}</label>
-    <input id="capture" class="line" autocomplete="off" enterkeyhint="done" maxlength="200" placeholder="${note?"a note: a thought, an idea":"a task, or start with – for a note"}">
+    <input id="capture" class="line" autocomplete="off" enterkeyhint="done" maxlength="200" placeholder="${note?"Add a note (tap – for a task)":"Add a task (tap • for a note)"}">
   </form>`;
 }
 /* After two or more days away: no tally of what was missed; a fresh page instead. */
@@ -267,10 +267,10 @@ function trackPicker(){
   const group = (sec, title) => { const r = rows(sec); return r.length ? `<h3 class="tp-h">${title}</h3><ul class="tp-list">${r.map(h=>`<li><button class="tp-item" data-a="tracktoggle" data-id="${h.id}" aria-pressed="${sel.has(h.id)}">
       <span class="bullet tick-${tickShape()}" aria-hidden="true">${tickSVG("tp"+h.id)}</span><span class="tp-t">${esc(fmtTime(h.time))}</span><span class="tp-n">${esc(h.label)}</span></button></li>`).join("")}</ul>` : ""; };
   return `<section class="trackpick" aria-label="Choose what to tick">
-    <h2 class="tape morning">What are you still learning?</h2>
-    <p class="small muted">Pick 2 or 3. The others stay on your page as cues, in the same order, with nothing to tick. You can change any of them later.</p>
+    <h2 class="tape morning">Which habits are you building?</h2>
+    <p class="small muted">These get a tick box. Everything else stays on your page as a plain line, in the same order. Two or three is plenty, and you can change it any time.</p>
     ${group("morning","Morning")}${group("evening","Evening")}
-    <div class="btns tp-actions"><button class="btn" data-a="tracksave" ${sel.size?"":"disabled"}>${sel.size ? `Tick ${sel.size === 1 ? "this one" : "these " + sel.size}` : "Pick at least one"}</button><button class="btn quiet" data-a="trackcancel">Cancel</button></div>
+    <div class="btns tp-actions"><button class="btn" data-a="tracksave" ${sel.size?"":"disabled"}>${sel.size ? `Give ${sel.size === 1 ? "this one" : "these " + sel.size} a tick box` : "Pick at least one"}</button><button class="btn quiet" data-a="trackcancel">Cancel</button></div>
   </section>`;
 }
 /* Rows are short entries, like rapid logging. The full "after…, I…" sentence shows where it does its work:
@@ -296,7 +296,7 @@ function isFolded(k, part, ids, busy){
 }
 function section(sec, title, k, L, missed, future){
   const list = habitsFor(k, sec), ticks = list.filter(tracked), done = ticks.filter(x=>L.done[x.id]).length;
-  const subs = [isWeekend(k) && sec==="morning" ? "weekend times" : "", !future && done ? `${done} of ${ticks.length}` : ""].filter(Boolean).join(", ");
+  const subs = [isWeekend(k) && sec==="morning" ? "weekend" : "", !future && done ? `${done} of ${ticks.length}` : ""].filter(Boolean).join(", ");
   let h = `<div class="sechead" data-anc="s:${sec}"><h2 class="tape ${sec} ${sec==="evening"?"alt":""}">${title}${subs?`<span class="tape-sub">${subs}</span>`:""}</h2>${DOODLE[sec]}</div>`;
   const busy = list.some(x=>ui.open===x.id || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id===x.id)) || (ui.dayEdit && ui.dayEdit.k===k && ui.dayEdit.id==="new:"+sec);
   if(list.length && isFolded(k, sec, list.map(x=>"h:"+x.id), busy)){
@@ -312,12 +312,12 @@ function section(sec, title, k, L, missed, future){
       h += `<li class="row anchor${full?"":" short"}" data-anc="h:${x.id}">
         <span class="time">${esc(fmtTime(timeOn(x,k)))}</span>
         <span class="anchor-mark" aria-hidden="true"></span>
-        <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}" aria-label="${esc(x.label)}, a cue, not ticked">
+        <button class="intent" data-a="openrow" data-id="${x.id}" aria-expanded="${ui.open===x.id}" aria-label="${esc(x.label)}, no tick box">
           ${full ? `<span class="cue">${esc(x.cue)},</span> <span class="what">I ${esc(x.action)}.</span>` : `<span class="what">${esc(x.label)}</span>`}
           ${x.changed||x.extra?` <span class="daytag">${x.extra?"just this day":"changed for this day"}</span>`:""}
           ${!full && ui.open===x.id ? `<span class="say"><span class="cue">${esc(x.cue)},</span> I ${esc(x.action)}.</span>` : ""}
         </button>
-        ${editingA ? dayForm(x,k) : ui.open===x.id ? rowMore(x,null,false,true,k) + `<p class="small muted anchor-say">A cue: it's already part of your day, so there's nothing to tick. <button class="linkbtn" data-a="trackon" data-id="${x.id}">Tick it each day</button></p>` : ""}
+        ${editingA ? dayForm(x,k) : ui.open===x.id ? rowMore(x,null,false,true,k) + `<p class="small muted anchor-say">No tick box: this one happens anyway. <button class="linkbtn" data-a="trackon" data-id="${x.id}">Give it a tick box</button></p>` : ""}
       </li>`;
       continue;
     }
@@ -369,7 +369,7 @@ function dayForm(x,k,sec){
   </form>`;
 }
 function rowMore(x,d,showTiny,future,k){
-  const other = showTiny ? `Full version: I ${x.action}.` : (x.tiny?`Tiny version: I ${x.tiny}.`:"No tiny version set.");
+  const other = showTiny ? `Full version: I ${x.action}.` : (x.tiny?`Tiny version: I ${x.tiny}.`:"No tiny version set yet.");
   let a = "";
   if(!future){
     if(!showTiny && x.tiny && d!=="tiny") a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="tiny">I did the tiny version</button>`;
@@ -377,12 +377,12 @@ function rowMore(x,d,showTiny,future,k){
     if(d) a += `<button class="linkbtn" data-a="tickas" data-id="${x.id}" data-v="">untick</button>`;
   }
   const w = esc(dayWord(k));
-  a += `<button class="linkbtn" data-a="dayedit" data-id="${x.id}">change ${w}</button>`;
+  a += `<button class="linkbtn" data-a="dayedit" data-id="${x.id}">change it ${w==="today"?"just for today":"for "+w}</button>`;
   if(x.extra) a += `<button class="linkbtn" data-a="dayrm" data-id="${x.id}">remove</button>`;
   else {
     a += `<button class="linkbtn" data-a="dayskip" data-id="${x.id}">skip ${w}</button>`;
     if(x.changed) a += `<button class="linkbtn" data-a="dayreset" data-id="${x.id}">back to usual</button>`;
-    a += `<button class="linkbtn" data-a="editfrom" data-id="${x.id}">edit the usual ritual</button>`;
+    a += `<button class="linkbtn" data-a="editfrom" data-id="${x.id}">change it for every day</button>`;
   }
   return `<div class="more muted">${esc(other)}<div class="actions">${a}</div></div>`;
 }
@@ -416,9 +416,9 @@ function tasksBlock(k, isToday){
     </li>`;
   }
   h += `</ul>`;
-  if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} still open from earlier days. <button class="linkbtn" data-a="migrate">bring ${earlier.length===1?"it":"them"} here</button></p>`;
+  if(earlier.length) h += `<p class="small muted" style="padding-left:92px">${earlier.length} unfinished from earlier days. <button class="linkbtn" data-a="migrate">move ${earlier.length===1?"it":"them"} to today</button></p>`;
   if(!list.length) h += `<p class="small muted empty-log">Nothing logged yet. Use the line at the top of the page.</p>`;
-  if(list.some(t=>t.status!=="note")) h += `<p class="key"><span>${tickShape()==="box"?"☐":"○"} open</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span>– let go</span></p>`;
+  if(list.some(t=>t.status!=="note")) h += `<details class="key"><summary>What the marks mean</summary><span>${tickShape()==="box"?"☐":"○"} to do</span><span>✓ done</span><span>&gt; moved to tomorrow</span><span><s>crossed out</s>: let go</span><span>– a note</span></details>`;
   return h;
 }
 
@@ -462,8 +462,8 @@ function weekSummary(days, today){
   if(due) parts.push(`${got} of ${due} ticked${tiny?`, ${tiny} of them tiny`:""}`);
   if(en.length) parts.push(`energy averaged ${(en.reduce((a,b)=>a+b,0)/en.length).toFixed(1)}`);
   let h = `<div class="wsum"><p>${esc(cap(parts.join("; ")||"Nothing ticked yet"))}.</p>`;
-  if(steady.length) h += `<p class="small muted">Steady: ${esc(steady.join(", "))}.${steady.length?" If one feels automatic, it can become a cue.":""}</p>`;
-  if(shaky.length) h += `<p class="small muted">Struggling: ${esc(shaky.join(", "))}. Try a smaller version or a different cue.</p>`;
+  if(steady.length) h += `<p class="small muted">Going well: ${esc(steady.join(", "))}. If one happens without thinking now, it may not need a tick box.</p>`;
+  if(shaky.length) h += `<p class="small muted">Hard to keep: ${esc(shaky.join(", "))}. Try a smaller version, or doing it straight after something you already do.</p>`;
   return h + `</div>`;
 }
 
@@ -532,7 +532,7 @@ function renderWhy(){
   <p class="cite">Fogg, B. J. (2019). Tiny Habits: The Small Changes That Change Everything. Houghton Mifflin Harcourt.</p>
 
   <h2>No streaks, and never miss twice</h2>
-  <p>A study followed 96 volunteers adding one daily behaviour for 84 days. The median time to reach a plateau of automaticity was 66 days, ranging from 18 to 254. Missing one opportunity did not materially affect the process. A 2024 review of later studies found medians of 59 to 66 days but averages of 106 to 154, and individuals anywhere from 4 to 335 days, so plan for months, not weeks. That's why only the rituals you're still learning get a tick; the ones already automatic stay on the page as cues. There's no streak counter to break and nothing to feel bad about. The only rule is not to miss twice: if something slipped yesterday, today says so once, gently.</p>
+  <p>A study followed 96 volunteers adding one daily behaviour for 84 days. The median time to reach a plateau of automaticity was 66 days, ranging from 18 to 254. Missing one opportunity did not materially affect the process. A 2024 review of later studies found medians of 59 to 66 days but averages of 106 to 154, and individuals anywhere from 4 to 335 days, so plan for months, not weeks. That's why tick boxes are only for the habits you're building. Things that happen anyway, like waking up, stay on the page as plain lines. There's no streak counter to break and nothing to feel bad about. The only rule is not to miss twice: if something slipped yesterday, today says so once, gently.</p>
   <p class="cite">Lally, P., van Jaarsveld, C. H. M., Potts, H. W. W. &amp; Wardle, J. (2010). How are habits formed: Modelling habit formation in the real world. European Journal of Social Psychology, 40, 998–1009.</p>
   <p class="cite">Time to form a habit: A systematic review and meta-analysis of health behaviour habit formation and its determinants (2024). Healthcare, 12(23), 2488.</p>
 
@@ -633,13 +633,13 @@ document.addEventListener("click", e=>{
     case "tickas": setTick(id, v||null); break;
     case "openrow": ui.open = ui.open===id?null:id; ui.dayEdit=null; break;
     case "fold": ui.fold = ui.fold || {}; ui.fold[ui.day+":"+v] = false; break;
-    case "trackon": case "trackoff": { const h0 = S.habits.find(h=>h.id===id); if(!h0) break; if(a==="trackon") delete h0.track; else h0.track = false; save(); ui.open=null; toast(a==="trackon" ? `“${h0.label}” is ticked each day again` : `“${h0.label}” is now a cue: no tick`); break; }
+    case "trackon": case "trackoff": { const h0 = S.habits.find(h=>h.id===id); if(!h0) break; if(a==="trackon") delete h0.track; else h0.track = false; save(); ui.open=null; toast(a==="trackon" ? `“${h0.label}” has a tick box again` : `“${h0.label}” no longer has a tick box`); break; }
     case "trackpick": ui.trackPick = true; ui.trackSel = new Set(); break;
     case "trackall": S.settings.trackKeepAll = 1; save(); break;
     case "tracktoggle": { const sel = ui.trackSel || new Set(); sel.has(id) ? sel.delete(id) : sel.add(id); ui.trackSel = sel; break; }
     case "trackcancel": ui.trackPick = false; break;
     case "tracksave": { const sel = ui.trackSel || new Set(); for(const h0 of liveHabits()){ if(sel.has(h0.id)) delete h0.track; else h0.track = false; }
-      ui.trackPick = false; save(); toast(`Ticking ${sel.size}. The rest stay on the page as cues.`); break; }
+      ui.trackPick = false; save(); toast(`Done. Only ${sel.size === 1 ? "that one has" : "those " + sel.size + " have"} a tick box now.`); break; }
     case "rowstyle": S.settings.rows = v==="full" ? "full" : "short"; save(); renderKeepScroll(); return;
     case "dayedit": ui.dayEdit = {k:ui.day, id}; ui.errors=null; break;
     case "dayadd": ui.dayEdit = {k:ui.day, id:"new:"+v}; ui.open=null; ui.errors=null; break;

@@ -71,7 +71,7 @@ function changeCount(k) { return Object.keys(dayOv(k)).length + dayExtra(k).leng
 function dayToolsBar(k) {
   const n = changeCount(k);
   return `<div class="daytools">
-    <button class="btn quiet de-open" data-de="open">Change this day</button>
+    <button class="linkbtn de-open" data-de="open">${k === todayKey() ? "Change today" : "Change this day"}</button>
     ${n ? `<span class="small muted">${n} ${n === 1 ? "change" : "changes"} for this day</span><button class="linkbtn" data-de="usual-now">back to usual</button>` : ""}
   </div>`;
 }
@@ -88,21 +88,21 @@ function dayEditor(k) {
   for (const sec of SECS) {
     const rows = d.rows.map((r, i) => [r, i]).filter(([r]) => r.sec === sec).sort((a, b) => toMin(a[0].time) - toMin(b[0].time));
     h += `<div class="de-sec"><div class="de-sechead"><h2 class="tape ${sec} ${sec === "evening" ? "alt" : ""}">${sec === "morning" ? "Morning" : "Evening"}</h2>
-      <div class="de-shift" role="group" aria-label="Move all ${sec} times"><span class="small muted">Move all</span>${[-30, -15, 15, 30].map(m => `<button class="de-nudge" data-de="shift" data-v="${sec}:${m}" aria-label="${m < 0 ? "Earlier" : "Later"} by ${Math.abs(m)} minutes">${m < 0 ? "−" : "+"}${Math.abs(m)}</button>`).join("")}</div></div>
+      <div class="de-shift" role="group" aria-label="Move all ${sec} times"><span class="small muted">Shift all</span>${[-30, -15, 15, 30].map(m => `<button class="de-nudge" data-de="shift" data-v="${sec}:${m}" aria-label="${m < 0 ? "Earlier" : "Later"} by ${Math.abs(m)} minutes">${m < 0 ? "−" : "+"}${Math.abs(m)}</button>`).join("")}</div></div>
       <ul class="de-rows">${rows.map(([r, i]) => { const open = ui.deOpen === i, name = r.label || autoLabel(r.action) || "New ritual";
         return `<li class="de-row ${r.on ? "" : "is-off"} ${open ? "is-open" : ""}">
         <button class="de-on" role="switch" data-de="on" data-r="${i}" aria-checked="${r.on}" aria-label="${esc(name)} on this day"><span></span></button>
         <input class="line de-time" type="time" data-de-f="time" data-r="${i}" value="${esc(r.time)}" aria-label="${esc(name)} time" ${r.on ? "" : "disabled"}>
         <button class="de-name" data-de="row" data-r="${i}" aria-expanded="${open}"><span class="de-n">${esc(name)}</span>${r.came ? ` <span class="daytag">${esc(r.came)}</span>` : r.from ? "" : ` <span class="daytag">one-off</span>`}</button>
         ${r.from ? "<span></span>" : `<button class="rm" data-de="rm" data-r="${i}" aria-label="Remove ${esc(name)}">&times;</button>`}
-        ${open ? `<div class="de-more"><input class="line de-cue" data-de-f="cue" data-r="${i}" value="${esc(r.cue)}" placeholder="After I…" maxlength="80" aria-label="Cue" ${r.on ? "" : "disabled"}>
+        ${open ? `<div class="de-more"><input class="line de-cue" data-de-f="cue" data-r="${i}" value="${esc(r.cue)}" placeholder="After I…" maxlength="80" aria-label="After…" ${r.on ? "" : "disabled"}>
           <span class="de-actline"><span class="de-i">I</span><input class="line de-act" data-de-f="action" data-r="${i}" value="${esc(r.action)}" placeholder="what you'll do" maxlength="140" aria-label="I…" ${r.on ? "" : "disabled"}></span></div>` : ""}
       </li>`; }).join("")}</ul>
       <button class="linkbtn de-add" data-de="add" data-v="${sec}">+ add a ritual for this day</button></div>`;
   }
   h += `<div class="de-foot"><div class="btns"><button class="btn" data-de="save">Save for ${esc(when)}</button><button class="btn quiet" data-de="cancel">Cancel</button></div>
-    ${ui.dePlanName != null ? `<form class="de-plan" data-de-form="plan"><input class="line" name="name" value="${esc(ui.dePlanName)}" placeholder="Name this plan, like Office day" maxlength="30" aria-label="Plan name" autofocus><button class="btn quiet" type="submit">Save plan</button></form>`
-      : `<button class="linkbtn" data-de="plan">Save these as a day plan</button>`}</div></section>`;
+    ${ui.dePlanName != null ? `<form class="de-plan" data-de-form="plan"><input class="line" name="name" value="${esc(ui.dePlanName)}" placeholder="Name it, like Holiday" maxlength="30" aria-label="Plan name" autofocus><button class="btn quiet" type="submit">Save plan</button></form>`
+      : `<button class="linkbtn" data-de="plan">Reuse this on other days</button>`}</div></section>`;
   return h;
 }
 
@@ -174,7 +174,7 @@ document.addEventListener("submit", e => {
 function dayPlansSettings() {
   const plans = S.dayPlans || [];
   return `<h3 class="set-h">Day plans</h3>
-    <p class="muted small">${plans.length ? "Saved from Change this day on a day page. Use one on any day from Start from." : "When a day runs differently, tap Change this day on that day's page, then Save these as a day plan. It will show here and in Start from."}</p>
+    <p class="muted small">${plans.length ? "Days you've saved to reuse. Pick one from Start from when you change a day." : "When a day runs differently, tap Change today on the day page, then Reuse this on other days. It will show here."}</p>
     ${plans.length ? `<ul class="set-list">${plans.map(p => `<li class="set-row"><span>${esc(p.name)} <small class="muted">${p.rows.filter(r => r.on).length} rituals</small></span><button class="linkbtn ver-del" data-de-plan-rm="${p.id}">delete</button></li>`).join("")}</ul>` : ""}`;
 }
 document.addEventListener("click", e => {

@@ -38,7 +38,7 @@ const T = (id, group, name, desc, icon, period, blocks, carry = []) => ({ id, gr
 const TEMPLATES = [
   // Planning
   T("rituals", "Planning", "Daily rituals", "Morning and evening routine pages for any dates, ahead or back.", "c-sun", "special", []),
-  T("daily-log", "Planning", "Daily log", "Rapid logging with bullets, plus notes.", "pencil", "day", [
+  T("daily-log", "Planning", "Daily log", "A quick list of tasks and notes for the day.", "pencil", "day", [
     { k: "log", type: "bullets", tape: "sage", label: "Log" },
     { k: "notes", type: "area", label: "Notes", rows: 4 }]),
   T("weekly", "Planning", "Weekly spread", "Seven days at a glance with a focus for the week.", "c-note", "week", [

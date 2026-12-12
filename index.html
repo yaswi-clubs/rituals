@@ -123,7 +123,7 @@ button{cursor:pointer}
 .intent{border:0; background:none; text-align:left; padding:11px 0 9px; min-height:48px; line-height:1.38; width:100%}
 .intent .cue{color:var(--ink-soft)}
 .done .intent .what{color:var(--ink-soft)}
-.note{display:block; font-size:13.5px; color:var(--ink-soft); margin-top:2px}
+.note:not(.row){display:block; font-size:13.5px; color:var(--ink-soft); margin-top:2px}
 .again{font-size:13.5px; color:var(--ink); background:linear-gradient(transparent 55%, var(--hi) 55%); padding:0 2px}
 .tinytag{font-size:13px; color:var(--ink-soft); font-variation-settings:"INFM" 90}
 .more{grid-column:3; padding:0 0 10px; font-size:15px}
@@ -461,6 +461,10 @@ body{background:var(--desk)}
 .closeday li{counter-increment:g; display:grid; grid-template-columns:28px 1fr; align-items:end; padding-left:0}
 .closeday li::before{content:counter(g); color:var(--pencil); font-weight:700; font-variation-settings:"INFM" 100; padding-bottom:6px}
 .key{display:flex; flex-wrap:wrap; gap:2px 16px; padding-left:92px; margin-top:6px; font-size:14px; color:var(--ink-faint)}
+.key summary{flex-basis:100%; cursor:pointer; list-style:none; text-decoration:underline dotted; text-underline-offset:3px; padding:6px 0}
+.key summary::-webkit-details-marker{display:none}
+.key:not([open]){display:block}
+.key[open] span{display:inline-block; margin-right:16px}
 .key span{white-space:nowrap}
 
 /* week tracker */
@@ -902,7 +906,7 @@ details[open] > .ix-sum::before{transform:rotate(90deg)}
 
 /* ===== insert a page from any page ===== */
 .leaf-insert{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:7; min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
-  border-radius:14px 11px 15px 12px; color:var(--pencil); font-size:14px; font-variation-settings:"INFM" 80}
+  border-radius:14px 11px 15px 12px; color:var(--ink-soft); font-size:14px; font-variation-settings:"INFM" 80}
 .leaf-insert:hover,.leaf-insert:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
 body.drawing .leaf-insert{display:none}
 .kind-cover .leaf-insert{display:none}
@@ -982,7 +986,7 @@ body.drawing .leaf-tools{display:none}
 .leaf-del svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
 .leaf-del:hover,.leaf-del:focus-visible{color:var(--ink); border-color:var(--rule)}
 .leaf-settings{position:relative; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:0 12px 0 8px;
-  border:1.5px solid transparent; background:transparent; border-radius:12px 10px 13px 9px; color:var(--pencil); font-size:14px; font-variation-settings:"INFM" 80}
+  border:1.5px solid transparent; background:transparent; border-radius:12px 10px 13px 9px; color:var(--ink-soft); font-size:14px; font-variation-settings:"INFM" 80}
 .leaf-settings svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round}
 .leaf-settings:hover,.leaf-settings:focus-visible,.leaf-settings[aria-pressed="true"]{color:var(--ink); border-color:var(--rule); background:color-mix(in srgb, var(--paper) 85%, var(--hi))}
 body.drawing .leaf-settings{display:none}
@@ -1045,7 +1049,7 @@ body.drawing .leaf-settings{display:none}
 .row.done .intent .what{color:var(--ink-soft)}
 .daybar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; margin:10px 0 2px}
 .daybar .daytools{margin:0}
-.daybar .de-open{min-height:40px; padding:0 12px; font-size:15px}
+.daybar .de-open{min-height:40px; padding:0 4px; font-size:15px}
 .switchrow.compact{width:auto; margin:0; min-height:44px; gap:9px}
 .switchrow.compact .lbl{font-size:15.5px}
 .lowsay{margin:2px 0 4px; font-size:14px; color:var(--ink-soft)}
@@ -1060,6 +1064,7 @@ body.drawing .leaf-settings{display:none}
 .row.anchor .anchor-say{margin:2px 0 8px 0}
 .trackcard{margin:10px 0 6px; padding:12px 14px; border:1.5px dashed var(--rule); border-radius:14px 11px 15px 12px}
 .trackcard p{margin:0 0 4px; font-size:15px; line-height:1.4}
+.trackcard .tc-h{font-size:17px; font-weight:600}
 .trackpick{margin:8px 0 12px}
 .trackpick .tape{font-size:18px}
 .tp-h{font-size:15px; margin:14px 0 2px; color:var(--pencil); font-weight:600}
