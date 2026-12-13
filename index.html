@@ -663,6 +663,14 @@ body{background:var(--desk)}
 .book[hidden]{display:none}
 .book.is-single{width:min(480px, calc(100vw - 18px))}
 .book.is-spread{width:min(1160px, calc(100vw - 56px))}
+/* Tablets held upright (and narrow tablet windows): the single page fills the screen instead of a phone-width column. */
+@media (min-width:600px) and (orientation:portrait), (min-width:600px) and (max-width:899px){
+  .book.is-single{width:calc(100vw - 40px)}
+  .book.is-single .leaf{padding-left:30px; padding-right:30px}
+  .page{max-width:calc(100vw - 40px)}
+  .tabbar .inner{max-width:680px}
+  .stk-drawer{width:min(680px,100%)}
+}
 .leaf{position:relative; flex:1 1 0; min-width:0; min-height:calc(100dvh - var(--tabbar) - 70px);
   background-color:var(--paper); background-image:var(--grain), radial-gradient(circle, var(--dot) 1.05px, transparent 1.45px);
   background-size:180px 180px, 19px 19px; background-position:0 0, 9px 9px;
