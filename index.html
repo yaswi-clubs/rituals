@@ -757,6 +757,15 @@ body.drawing .leaf-body{outline:1.5px dashed color-mix(in srgb, var(--lilac) 70%
   background-color:var(--paper); background-image:var(--grain); border:1.5px solid var(--rule); border-radius:18px 14px 19px 15px; padding:6px 8px;
   box-shadow:0 10px 26px -12px rgba(10,16,40,.5); display:flex; flex-direction:column; gap:4px}
 .penbar[hidden]{display:none}
+.erasefab{position:fixed; left:calc(10px + env(safe-area-inset-left)); top:50%; transform:translateY(-50%); z-index:9; width:64px; height:64px; border-radius:50%;
+  border:1.5px solid var(--rule); background:var(--paper); color:var(--ink); display:grid; place-items:center; box-shadow:0 8px 24px -8px rgba(20,28,60,.4);
+  touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+.erasefab.on-right{left:auto; right:calc(10px + env(safe-area-inset-right))}
+.erasefab svg{width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.erasefab[aria-pressed="true"]{background:var(--hi); border-color:var(--ink-soft)}
+.erasefab[hidden]{display:none}
+@media (max-width:599px){.erasefab{display:none}}
+@media print{.erasefab{display:none}}
 .pen-row{display:flex; align-items:center; gap:6px; flex-wrap:nowrap; justify-content:space-between}
 .pen-tools,.pen-colours,.pen-sizes{display:flex; gap:2px; align-items:center}
 .pen-tools button{width:44px; height:42px; border:0; background:none; border-radius:12px; color:var(--ink); display:grid; place-items:center}
@@ -913,11 +922,12 @@ details[open] > .ix-sum::before{transform:rotate(90deg)}
 .ix.grp-front::before{background:var(--ink-faint)}
 
 /* ===== insert a page from any page ===== */
-.leaf-insert{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:7; min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
+.leaf-adds{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:7; display:flex; gap:8px; white-space:nowrap}
+.leaf-insert,.leaf-blank{min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
   border-radius:14px 11px 15px 12px; color:var(--ink-soft); font-size:14px; font-variation-settings:"INFM" 80}
-.leaf-insert:hover,.leaf-insert:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
-body.drawing .leaf-insert{display:none}
-.kind-cover .leaf-insert{display:none}
+.leaf-insert:hover,.leaf-insert:focus-visible,.leaf-blank:hover,.leaf-blank:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
+body.drawing .leaf-adds{display:none}
+.kind-cover .leaf-adds{display:none}
 .ins-banner{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:10px 0 4px; padding:10px 12px; border-left:3px solid var(--marigold); background:var(--hi); border-radius:0 10px 10px 0}
 .ins-banner .seg button{min-height:36px}
 .ins-title{font-weight:600}

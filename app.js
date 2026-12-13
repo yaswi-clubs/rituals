@@ -581,6 +581,8 @@ function render(){
     edit: ui.view==="edit" };
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current", on[b.dataset.tab]?"page":"false"));
   document.getElementById("stkfab").disabled = !showBook || ui.loc===0;
+  if(typeof renderEraseFab==="function") renderEraseFab();
+  if(ui.view==="edit") fillVersion();
   const canDraw = showBook && ui.loc!==0;
   document.getElementById("drawtab").disabled = !canDraw;
   if(!canDraw && drw.on) setDrawing(false); else renderToolbar();
@@ -628,6 +630,7 @@ document.addEventListener("click", e=>{
     case "today": ui.day = todayKey(); break;
     case "low": { const L=dayLog(ui.day); L.low=!L.low; save(); break; }
     case "pencilwrites": S.settings.pencilWrites = v==="0" ? 0 : 1; save(); renderKeepScroll(); return;
+    case "eraserside": S.settings.eraserSide = v==="right" ? "right" : "left"; save(); renderKeepScroll(); return;
     case "tickstyle": S.settings.tick = v==="box" ? "box" : "circle"; save(); renderKeepScroll(); return;
     case "tick": { const L=dayLog(ui.day); const cur=L.done[id]; setTick(id, cur?null:(L.low?"tiny":"full")); break; }
     case "tickas": setTick(id, v||null); break;
@@ -805,4 +808,13 @@ bookBoot();
 
 if("serviceWorker" in navigator && location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+// Settings shows which version this device is running, read from the offline copy's name (e.g. rituals-v59).
+function fillVersion(){
+  const el=document.getElementById("appver"); if(!el || !window.caches) return;
+  ("serviceWorker" in navigator && location.protocol==="https:" ? navigator.serviceWorker.ready : Promise.resolve()).then(()=>caches.keys()).then(keys=>{
+    const v=keys.map(k=>/^rituals-v(\d+)$/.exec(k)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>b-a)[0];
+    if(v && document.body.contains(el)) el.textContent=` Version ${v}.`;
+  }).catch(()=>{});
 }

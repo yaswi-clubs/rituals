@@ -37,6 +37,7 @@ const PROMPTS = [
 const T = (id, group, name, desc, icon, period, blocks, carry = []) => ({ id, group, name, desc, icon, period, blocks, carry });
 const TEMPLATES = [
   // Planning
+  T("blank", "Planning", "Blank page", "Just the dot grid. Write, draw or add stickers.", "pencil", "", []),
   T("rituals", "Planning", "Daily rituals", "Morning and evening routine pages for any dates, ahead or back.", "c-sun", "special", []),
   T("daily-log", "Planning", "Daily log", "A quick list of tasks and notes for the day.", "pencil", "day", [
     { k: "log", type: "bullets", tape: "sage", label: "Log" },
@@ -708,6 +709,13 @@ function journalClick(a, el) {
     case "j-ixnow": { const sec = el.closest(".leaf, main") && el.closest(".leaf, main").querySelector(".ix-sec.is-now");
       if (sec) sec.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return true; }
     case "j-ixsec": { const det = el.closest("details"); ui.ixOpen = ui.ixOpen || {}; ui.ixOpen[el.dataset.v] = !(det && det.open); break; }
+    case "j-blank": {
+      // straight onto a blank page after this one, no library
+      const leaf = el.closest(".leaf"), route = leaf ? leaf.dataset.route : "end";
+      const key = route === "end" ? null : itemKeyForRoute(route), item = key && allItems().find(i => i.key === key);
+      ui.insert = key ? { after: key, title: item ? item.title : "", pos: "after" } : { after: null, title: "", pos: "end" };
+      const np = createPage("blank"); placeInserted(["page:" + np.id]); jumpTo("page/" + np.id, { instant: true }); return true;
+    }
     case "j-insert-at": {
       const key = el.dataset.v, item = allItems().find(i => i.key === key);
       ui.insert = { after: key, title: item ? item.title + (item.kind === "day" ? "'s rituals" : "") : "", pos: el.dataset.pos || "after" };

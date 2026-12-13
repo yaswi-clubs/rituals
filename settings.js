@@ -63,7 +63,7 @@ function settingsHome() {
       <span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li>`).join("")}</ul>`;
   h += `<ul class="set-list set-minor"><li><a class="set-row" href="#edit/trial"><span class="set-ico">${STICKER_BY_ID["c-star"].svg}</span><span class="set-txt"><span class="set-t">Your four-week trial</span><span class="set-s">Private numbers: is it worth keeping?</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li>
     <li><a class="set-row" href="#why"><span class="set-ico">${STICKER_BY_ID.key.svg}</span><span class="set-txt"><span class="set-t">How this journal works</span><span class="set-s">The research behind each feature</span></span><span class="set-chev" aria-hidden="true">&rsaquo;</span></a></li></ul>`;
-  h += `<p class="small faint set-foot">Works offline once loaded. No account, no tracking. Everything stays on this device.</p>`;
+  h += `<p class="small faint set-foot">Works offline once loaded. No account, no tracking. Everything stays on this device.<span id="appver"></span></p>`;
   return h;
 }
 
@@ -106,6 +106,9 @@ function dailyScreen() {
     <div class="field"><span>Write with the Pencil without tapping Draw</span><div class="seg" role="group" aria-label="Pencil writes on the page">
       ${[[1, "On"], [0, "Off"]].map(([v, l]) => `<button data-a="pencilwrites" data-v="${v}" aria-pressed="${(S.settings.pencilWrites !== 0) === !!v}">${l}</button>`).join("")}</div>
       <small class="muted">On blank paper the Pencil writes. On a tick, a button or a text box it taps and types as usual. Fingers scroll and turn pages.</small></div>
+    <div class="field"><span>Eraser button</span><div class="seg" role="group" aria-label="Which side the eraser button sits">
+      ${[["left", "Left side"], ["right", "Right side"]].map(([v, l]) => `<button data-a="eraserside" data-v="${v}" aria-pressed="${(S.settings.eraserSide === "right" ? "right" : "left") === v}">${l}</button>`).join("")}</div>
+      <small class="muted">On an iPad, a round eraser button sits at the edge of the screen once you've used the Pencil. Tap it to switch to the eraser and again to go back, or hold it with your thumb while you rub out. Put it on the side of the hand that isn't holding the Pencil.</small></div>
     <h3 class="set-h">A daily reminder</h3>
     <p class="muted">A web journal can't send its own reminders on iPhone, so put one in the apps that can. One a day is enough: a nudge to open the journal, tied to a moment you already have.</p>
     <div class="field"><span>Remind me at</span><input class="line rem-time" type="time" id="remindAt" value="${esc(t)}"></div>

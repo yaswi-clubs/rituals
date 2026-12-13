@@ -135,12 +135,13 @@ document.addEventListener("pointerdown", e => {
     toast("Apple Pencil found. The Pencil draws and fingers scroll; change it in the pen bar.");
   }
   if (S.settings.pencilOnly && e.pointerType === "touch") return;   // let fingers scroll
-  if (!auto) { e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
+  const erasing = drw.tool === "eraser";
+  if (!auto || erasing) { e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (_) {} }
   const key = svg.dataset.key, [x, y] = toUnits(svg, e);
-  if (drw.tool === "eraser" && !auto) { live = { svg, key, erase: true, before: inkList(key).slice(), changed: false, last: [x, y] }; eraseAt(x, y); eraseShow(svg, x, y); paintErase(); return; }
+  if (erasing) { live = { svg, key, id: e.pointerId, erase: true, before: inkList(key).slice(), changed: false, last: [x, y] }; eraseAt(x, y); eraseShow(svg, x, y); paintErase(); return; }
   const real = e.pointerType === "pen" && e.pressure > 0;
   const tool = drw.tool === "eraser" ? "pen" : drw.tool;
-  live = { svg, key, auto, st: { t: tool, c: drw.colour, s: drw.tool === "eraser" ? 1 : drw.size, p: [x, y, Math.round((real ? e.pressure : 0.5) * 100)], real } };
+  live = { svg, key, auto, id: e.pointerId, st: { t: tool, c: drw.colour, s: drw.tool === "eraser" ? 1 : drw.size, p: [x, y, Math.round((real ? e.pressure : 0.5) * 100)], real } };
   // Pencil on its own: wait a moment to see whether this is a tap or a stroke
   if (auto) { live.pending = true; live.pid = e.pointerId; live.cx = e.clientX; live.cy = e.clientY; live.target = e.target; live.prevented = stylusPrevented; stylusPrevented = false; return; }
   startLive();
@@ -177,6 +178,7 @@ function drawLive() {
 }
 function endStroke(e) {
   if (!live) return;
+  if (e && live.id != null && e.pointerId !== live.id) return;   // another finger lifting doesn't end this stroke
   const l = live; live = null;
   if (l.pending && e && e.type === "pointercancel") return;
   if (l.erase) {
@@ -302,10 +304,12 @@ function setDrawing(on) {
   document.body.classList.toggle("drawing", on);
   document.querySelectorAll(".ink-layer").forEach(setInkTouch);
   const tab = document.getElementById("drawtab"); if (tab) tab.setAttribute("aria-pressed", on);
+  if (!on && drw.tool === "eraser") drw.tool = drw.prevTool || "pen";   // leaving Draw never leaves the Pencil rubbing out
   if (on) { closeDrawer(); stk.sel = null; refreshStickers(); } else eraseHide();
   renderToolbar();
 }
 function renderToolbar() {
+  renderEraseFab();
   const bar = document.getElementById("penbar"); if (!bar) return;
   bar.hidden = !drw.on; if (!drw.on) return;
   const canUndo = lastInkKey && drw.undo[lastInkKey] && drw.undo[lastInkKey].length;
@@ -332,7 +336,7 @@ document.addEventListener("click", e => {
   e.stopPropagation();
   const v = b.dataset.v;
   switch (b.dataset.pen) {
-    case "tool": drw.tool = v; if (v !== "eraser") eraseHide(); break;
+    case "tool": if (v === "eraser" && drw.tool !== "eraser") drw.prevTool = drw.tool; drw.tool = v; if (v !== "eraser") eraseHide(); break;
     case "emode": S.settings.eraseMode = v; save(); break;
     case "colour": drw.colour = v; if (drw.tool === "eraser") drw.tool = "pen"; break;
     case "size": drw.size = +v; break;
@@ -341,4 +345,43 @@ document.addEventListener("click", e => {
     case "pencil": S.settings.pencilOnly = S.settings.pencilOnly ? 0 : 1; save(); document.querySelectorAll(".ink-layer").forEach(setInkTouch); break;
   }
   renderToolbar();
+}, true);
+
+/* ---------- eraser button ----------
+   A big round button at the side of the screen (iPad and larger), for the hand that isn't holding the Pencil.
+   Tap: switch to the eraser, tap again to go back. Hold: rub out while it's held, back to the pen on letting go. */
+const fabShown = () => ui.view === "book" && ui.loc > 0 && (drw.on || (pencilWrites() && !!S.settings.pencilSeen));
+function fabBack() { drw.tool = drw.prevTool && drw.prevTool !== "eraser" ? drw.prevTool : "pen"; eraseHide(); renderToolbar(); }
+function renderEraseFab() {
+  let f = document.getElementById("erasefab");
+  if (!f) {
+    f = document.createElement("button"); f.id = "erasefab"; f.className = "erasefab"; f.type = "button";
+    f.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TOOL_ICON.eraser}</svg>`;
+    document.body.appendChild(f);
+    let downAt = 0, switched = false;
+    f.addEventListener("pointerdown", e => {
+      e.preventDefault(); e.stopPropagation(); downAt = Date.now();
+      switched = drw.tool !== "eraser";
+      if (switched) { drw.prevTool = drw.tool; drw.tool = "eraser"; renderToolbar(); }
+    });
+    const up = e => {
+      e.stopPropagation(); if (!downAt) return;
+      const held = Date.now() - downAt; downAt = 0;
+      if (!switched || held >= 400) fabBack();   // a tap on an active eraser, or the end of a hold
+    };
+    f.addEventListener("pointerup", up); f.addEventListener("pointercancel", up);
+    f.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
+    f.addEventListener("contextmenu", e => e.preventDefault());
+  }
+  const show = fabShown();
+  f.hidden = !show;
+  if (!show && !drw.on && drw.tool === "eraser") drw.tool = drw.prevTool || "pen";
+  f.classList.toggle("on-right", S.settings.eraserSide === "right");
+  const on = drw.tool === "eraser";
+  f.setAttribute("aria-pressed", on);
+  f.setAttribute("aria-label", on ? "Eraser is on. Tap to go back to the pen" : "Eraser. Tap to switch to it, or hold it while you rub out");
+}
+// The first time an Apple Pencil touches the page, the eraser button can start showing (when the Pencil writes without Draw).
+document.addEventListener("pointerdown", e => {
+  if (e.pointerType === "pen" && !S.settings.pencilSeen) { S.settings.pencilSeen = 1; save(); renderEraseFab(); }
 }, true);

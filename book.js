@@ -201,7 +201,7 @@ function renderBook() {
       const pid = d.route.startsWith("page/") ? d.route.slice(5) : null;
       leaf.insertAdjacentHTML("afterbegin", `<div class="leaf-tools">${pid ? `<button class="leaf-del" data-a="j-deldo" data-p="${esc(pid)}" aria-label="Delete ${esc(d.title)}" title="Delete this page">${BIN_ICON}</button>` : ""}<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="More: settings, and moving or removing ${esc(d.title)}"><span class="dots" aria-hidden="true">${DOTS}</span></button></div>`);
     }
-    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<button class="leaf-insert" data-a="j-insert" aria-label="Add a page after ${esc(d.title)}">+ add page</button>`);
+    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<div class="leaf-adds"><button class="leaf-blank" data-a="j-blank" aria-label="Add a blank page after ${esc(d.title)}">+ blank page</button><button class="leaf-insert" data-a="j-insert" aria-label="Add a page from the library after ${esc(d.title)}">+ from the library</button></div>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
     if (canNext && l > 0) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-next" data-flip="1" aria-label="Next page"><span></span></button>`);
@@ -223,8 +223,8 @@ function coverMark() {
 }
 function renderEnd() {
   app.innerHTML = `<div class="endpage"><p class="brush endpage-t">A blank page</p>
-    <p class="muted">Add a page from the library. It slots into the book by its date.</p>
-    <p><button class="btn" data-a="j-insert">+ New page</button></p></div>`;
+    <p class="muted">Start a blank page, or pick one from the library.</p>
+    <p class="btns"><button class="btn" data-a="j-blank">+ Blank page</button><button class="btn quiet" data-a="j-insert">From the library</button></p></div>`;
 }
 
 /* ---------- moving through the book ---------- */
