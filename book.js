@@ -190,6 +190,7 @@ function renderBook() {
     if (l === -1) { leaf.innerHTML = `<div class="leaf-body"></div>`; return; }
     const d = BOOK[l];
     leaf.dataset.loc = l; leaf.dataset.route = d.route;
+    if (d.route.startsWith("page/")) { const pg = pageById(d.route.slice(5)); if (pg && pg.tpl === "blank") leaf.classList.add("tpl-blank"); }
     leaf.setAttribute("aria-label", d.title + (l ? ", page " + l : ""));
     leaf.innerHTML = `<div class="leaf-body"></div>`;
     const body = leaf.firstChild;
@@ -201,7 +202,7 @@ function renderBook() {
       const pid = d.route.startsWith("page/") ? d.route.slice(5) : null;
       leaf.insertAdjacentHTML("afterbegin", `<div class="leaf-tools">${pid ? `<button class="leaf-del" data-a="j-deldo" data-p="${esc(pid)}" aria-label="Delete ${esc(d.title)}" title="Delete this page">${BIN_ICON}</button>` : ""}<button class="leaf-settings" data-a="j-psheet" aria-pressed="${ui.psheet === d.route}" aria-label="More: settings, and moving or removing ${esc(d.title)}"><span class="dots" aria-hidden="true">${DOTS}</span></button></div>`);
     }
-    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<div class="leaf-adds"><button class="leaf-blank" data-a="j-blank" aria-label="Add a blank page after ${esc(d.title)}">+ blank page</button><button class="leaf-insert" data-a="j-insert" aria-label="Add a page from the library after ${esc(d.title)}">+ from the library</button></div>`);
+    if (l > 0 && d.kind !== "end") leaf.insertAdjacentHTML("beforeend", `<details class="leaf-adds"><summary class="leaf-insert" aria-label="Add a new page after ${esc(d.title)}">+ new page</summary><div class="newmenu" role="menu"><button role="menuitem" data-a="j-blank">Blank page</button><button role="menuitem" data-a="j-insert">From the library</button></div></details>`);
     const canPrev = l > 0 && (side !== "right"), canNext = l < BOOK.length - 1 && (side !== "left");
     if (canPrev) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-prev" data-flip="-1" aria-label="Previous page"><span></span></button>`);
     if (canNext && l > 0) leaf.insertAdjacentHTML("beforeend", `<button class="corner corner-next" data-flip="1" aria-label="Next page"><span></span></button>`);
@@ -224,7 +225,7 @@ function coverMark() {
 function renderEnd() {
   app.innerHTML = `<div class="endpage"><p class="brush endpage-t">A blank page</p>
     <p class="muted">Start a blank page, or pick one from the library.</p>
-    <p class="btns"><button class="btn" data-a="j-blank">+ Blank page</button><button class="btn quiet" data-a="j-insert">From the library</button></p></div>`;
+    <details class="end-adds"><summary class="btn">+ New page</summary><div class="newmenu" role="menu"><button role="menuitem" data-a="j-blank">Blank page</button><button role="menuitem" data-a="j-insert">From the library</button></div></details></div>`;
 }
 
 /* ---------- moving through the book ---------- */
@@ -405,3 +406,11 @@ function placeKeys(newKeys, anchor, pos) {
   keys.splice(at, 0, ...newKeys);
   S.order = keys; save();
 }
+
+// The "+ new page" menu closes when you tap anywhere else, or press Escape.
+document.addEventListener("click", e => {
+  document.querySelectorAll("details.leaf-adds[open],details.end-adds[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelectorAll("details.leaf-adds[open],details.end-adds[open]").forEach(d => { d.open = false; d.querySelector("summary").focus(); });
+});

@@ -923,11 +923,24 @@ details[open] > .ix-sum::before{transform:rotate(90deg)}
 
 /* ===== insert a page from any page ===== */
 .leaf-adds{position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:7; display:flex; gap:8px; white-space:nowrap}
-.leaf-insert,.leaf-blank{min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
+.leaf-insert{min-height:36px; padding:0 14px; border:1.5px dashed var(--rule); background:color-mix(in srgb, var(--paper) 85%, transparent);
   border-radius:14px 11px 15px 12px; color:var(--ink-soft); font-size:14px; font-variation-settings:"INFM" 80}
-.leaf-insert:hover,.leaf-insert:focus-visible,.leaf-blank:hover,.leaf-blank:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
+.leaf-insert:hover,.leaf-insert:focus-visible{border-color:var(--ink-soft); color:var(--ink)}
 body.drawing .leaf-adds{display:none}
 .kind-cover .leaf-adds{display:none}
+.leaf-adds summary,.end-adds summary{list-style:none; cursor:pointer; display:inline-flex; align-items:center}
+.leaf-adds summary::-webkit-details-marker,.end-adds summary::-webkit-details-marker{display:none}
+.leaf-adds[open] summary{border-style:solid; border-color:var(--ink-soft); color:var(--ink)}
+.newmenu{position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; min-width:190px; padding:6px;
+  background:var(--paper); border:1px solid var(--rule); border-radius:12px; box-shadow:0 10px 30px -10px rgba(20,28,60,.35); z-index:8}
+.newmenu button{min-height:44px; padding:0 14px; border:0; background:none; text-align:left; font:inherit; font-size:16px; color:var(--ink); border-radius:8px}
+.newmenu button + button{border-top:1px solid var(--divider); border-radius:0 0 8px 8px}
+.newmenu button:hover,.newmenu button:focus-visible{background:var(--hi)}
+.end-adds{position:relative; display:inline-block; margin-top:8px}
+.end-adds .newmenu{bottom:auto; top:calc(100% + 8px)}
+/* A blank page is plain paper: no dot grid, no title */
+.leaf.tpl-blank{background-image:var(--grain) !important; background-size:180px 180px !important; background-position:0 0 !important}
+.blankpage{min-height:60vh}
 .ins-banner{display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:10px 0 4px; padding:10px 12px; border-left:3px solid var(--marigold); background:var(--hi); border-radius:0 10px 10px 0}
 .ins-banner .seg button{min-height:36px}
 .ins-title{font-weight:600}

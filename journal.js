@@ -330,7 +330,7 @@ function renderJournal() {
       `<li class="jrow"><span class="idx-ico">${iconFor(it)}</span><span>${esc(it.title)} <span class="small muted">${esc(it.sub || "")}</span></span><button class="linkbtn" data-a="j-unhide" data-v="${esc(it.key)}">put back</button></li>`).join("")}</ul></details>`;
   const binned = purgeBin().length;
   if (binned) h += `<details class="removed bin" ${ui.binOpen ? "open" : ""}><summary data-bin="toggle">Recently deleted (${binned})</summary>${ui.binOpen ? binList("index") : ""}</details>`;
-  h += `<div class="btns"><button class="btn" data-a="j-lib">+ New page</button>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
+  h += `<div class="btns"><details class="end-adds"><summary class="btn">+ New page</summary><div class="newmenu" role="menu"><button role="menuitem" data-a="j-blank" data-v="end">Blank page</button><button role="menuitem" data-a="j-lib">From the library</button></div></details>${arranging && S.order ? `<button class="btn quiet" data-a="j-order-reset">Back to date order</button>` : ""}</div>`;
   app.innerHTML = h;
 }
 const tapeFor = g => ({ Planning: "morning", Trackers: "tasks", Reflection: "evening", Lists: "morning alt", Travel: "tasks alt", Hobbies: "morning", Colouring: "evening alt" }[g])
@@ -394,6 +394,10 @@ function renderPage() {
   const p = pageById(ui.pageId);
   if (!p) { app.innerHTML = `<p>That page isn't in this journal any more. <a href="#index">Back to the index</a></p>`; return; }
   const t = TPL[p.tpl];
+  if (p.tpl === "blank") {   // a true blank page: no title, no lines, just paper (the Index still calls it by its name)
+    app.innerHTML = `<div class="blankpage" aria-label="Blank page"></div><div class="savedmark" id="savedmark" aria-live="polite"></div>`;
+    return;
+  }
   let h = `<header class="jhead"><a class="iconbtn" href="#index" aria-label="Back to the index">&lsaquo;</a><span class="pmeta">${esc(periodLabel(p.period))}</span><span></span></header>
     <label class="sr" for="ptitle">Page title</label>
     <input id="ptitle" class="ptitle brush" data-pf="title" value="${esc(p.title)}" maxlength="60">
@@ -711,7 +715,7 @@ function journalClick(a, el) {
     case "j-ixsec": { const det = el.closest("details"); ui.ixOpen = ui.ixOpen || {}; ui.ixOpen[el.dataset.v] = !(det && det.open); break; }
     case "j-blank": {
       // straight onto a blank page after this one, no library
-      const leaf = el.closest(".leaf"), route = leaf ? leaf.dataset.route : "end";
+      const leaf = el.closest(".leaf"), route = el.dataset.v === "end" || !leaf ? "end" : leaf.dataset.route;   // from the Index: to the back of the book
       const key = route === "end" ? null : itemKeyForRoute(route), item = key && allItems().find(i => i.key === key);
       ui.insert = key ? { after: key, title: item ? item.title : "", pos: "after" } : { after: null, title: "", pos: "end" };
       const np = createPage("blank"); placeInserted(["page:" + np.id]); jumpTo("page/" + np.id, { instant: true }); return true;
